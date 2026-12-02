@@ -33,13 +33,14 @@ Mọi thứ phát sinh ở một dự án phải quy về **chuẩn chung**. Ch�
 
 Dạng 1 luật (bộ đếm không nằm trong file luật chung):
 ```json
-{"ten": "MAR material status", "vai_tro": "Tham khảo", "pham_vi": "chung",
+{"id": "chung-material-status", "ten": "MAR material status", "vai_tro": "Tham khảo", "pham_vi": "chung",
  "dk": [{"dac_trung": "ten_file", "rx": "material[ _-]*status"},
         {"dac_trung": "loai", "rx": "^xlsx?$"},
         {"dac_trung": "co_pdf_cung_ten", "khong": true}],
  "uu_tien": 50, "co": "XEM",
  "tu_du_an": "GBIA", "trang_thai": "de_xuat|duyet"}
 ```
+- `id`: khóa ổn định giữa các dự án (khóa của `_thongke_gop.json`, `_luat_thongke.json`), đặt một lần khi duyệt, không đổi khi sửa `ten`/`dk`; luật riêng có tiền tố `rieng-`.
 - `dk`: AND các điều kiện; `khong: true` = phủ định. Đặc trưng cấu trúc (`co_pdf_cung_ten`, `co_so_bv`, `trung_noi_dung_dot_truoc`…) là hàm tổng quát trong `td.py`, luật chỉ gọi tên.
 - `uu_tien`: số lớn thắng giữa các luật cùng lớp (vd `Ngoài scope` > ảnh → Tham khảo).
 - `co`: cờ ghi vào cột `Cờ vai trò` khi luật trúng (vd luôn XEM).
@@ -74,7 +75,7 @@ L1 Cấu hình .............. MÁY  file boq/tcq/takenote trong _cauhinh → Ch�
 L2 Luật (riêng > chung) .. MÁY  luat_vaitro.local.json rồi _MASTER\kiemke\luat_vaitro.json
 L3 Cấu trúc bộ hồ sơ ..... MÁY  cùng Số BV ở nhiều đợt/batch → mới = Bổ sung/Thay thế (+Thay thế cho), cũ = Bản cũ/Trùng; DWG trùng PDF (đã có)
                                 thứ tự cũ→mới: số đợt `dot_of` (khi ≠ 999) → ngày (dot_of / `^\d{6}_` đầu thư mục / Ngày issue) → `batch \d+` trong đường dẫn;
-                                `(gốc)` (file ở thư mục gốc, `dot_of` trả 0, `td.py:241-243`) coi như không xếp được (= 999), không phải đợt sớm nhất;
+                                `(gốc)` (file ở thư mục gốc, `dot_of` trả 0, `td.py:244`) coi như không xếp được (= 999), không phải đợt sớm nhất — quy đổi `0 → 999` **chỉ trong hàm khóa xếp của L3**, không sửa `dot_of` (`td.py:241-248`, dùng chung ở `td.py:661`, `:717`, `dwg_trang` `:1413`, `cmd_dwg` `:1446`);
                                 "khác đợt" = khác chuỗi cột `Đợt`, không so số `dot_of` (Blanca 2 đợt cùng 999);
                                 ưu tiên trong L3: trùng nội dung khác đợt chạy TRƯỚC → bản gửi lại y nguyên = Bản cũ/Trùng, giữ bản đầu; chuỗi Số BV / tên chuẩn chỉ xếp các file nội dung khác nhau;
                                 so chữ ký: md5 với md5, CRC với CRC; đĩa vs zip cùng size → tính CRC32 file đĩa để so (không đọc lại zip);
@@ -95,7 +96,7 @@ Ghép: máy **chạy đủ L1–L4** cho mọi file, rồi lấy vai trò của 
   - Nối vào `td.py` (phản biện 2, mục 9):
     - `COT_PHANLOAI_TU_TINH` (`td.py:2889`) thêm `"Nguồn vai trò"`, `"Cờ vai trò"` → `pull_user` (`td.py:2541`) không kéo sửa tay 2 cột máy tính này vào `FILE_INDEX.user.json`. Đổi tên hằng thành `COT_TU_TINH` cho đúng nghĩa (dùng cả cho FILE_INDEX).
     - `write_reg` (`td.py:2841`) mới tô `MAU_CO` cho SCOPE; thêm nhánh `sheet == "FILE_INDEX"`: tô ô `Vai trò` khi `Cờ vai trò` khác rỗng.
-    - Nguồn vai trò: `kiemke-tool` tự ghi `Nguồn vai trò` = lớp đã thắng (L1–L4) cùng `Vai trò`. Cuối `merge()` (`td.py:336`, trước `return`), với mỗi dòng FILE_INDEX: `b = src["FILE_INDEX"][fid]["Vai trò"]`; `b == "user"` → `User`; `b` không đuôi `-tool` (`kiemke`, `kiemke-<n>`) → `LLM`; còn lại giữ giá trị của tool. Nháp máy = `tool_val["FILE_INDEX"][fid]["Vai trò"][0]` (`tool_val` lưu tuple `(v, buoc)`). Vai trò cuối rỗng (LLM/user ghi `(xóa)`, `row.pop`) → xóa `Nguồn vai trò`, không ghi `LLM`/`User`. `b == "user"` → xóa cờ của máy (user đã quyết), trừ cờ `Luật chưa duyệt` vẫn giữ tới `--da-xem-luat`; LLM ghi trùng nháp máy → giữ cờ máy. Nếu nháp máy khác vai trò cuối → ghi `Cờ vai trò` = `XEM: <nguồn máy> nói <vai trò máy>`. Chỉ đổi `res`, không ghi JSON.
+    - Nguồn vai trò: `kiemke-tool` tự ghi `Nguồn vai trò` = lớp đã thắng (L1–L4) cùng `Vai trò`. Cuối `merge()` (`td.py:336`, trước `return`), với mỗi dòng FILE_INDEX: `b = src["FILE_INDEX"][fid]["Vai trò"]`; `b == "user"` → `User`; `b` không đuôi `-tool` (`kiemke`, `kiemke-<n>`) → `LLM`; còn lại giữ giá trị của tool. Nháp máy = `tool_val["FILE_INDEX"][fid]["Vai trò"][0]` (`tool_val` lưu tuple `(v, buoc)`). Vai trò cuối rỗng (LLM/user ghi `(xóa)`, `row.pop`) → xóa `Nguồn vai trò`, không ghi `LLM`/`User`. `b == "user"` → `Cờ vai trò` rỗng, kể cả `Luật chưa duyệt`, **không** ghi `XEM` (như `code_id.co_highlight`: "User không bao giờ highlight", `_core/code_id.py:217-219`); việc user sửa khác nháp máy chỉ cộng `bi_sua` cho luật. Còn lại (`LLM`): ghi trùng nháp máy → giữ cờ máy; khác nháp máy → `Cờ vai trò` = `XEM: <nguồn máy> nói <vai trò máy>`. Chỉ đổi `res`, không ghi JSON.
   - Thứ tự: `trang` chỉ chạy **sau** khi ghép vai trò của bước 1 (LLM, L5) — đúng như `SKILL.md:21` và luồng đợt mới `SKILL.md:129`. Sau cổng, chạy `trang` trước bước 1 sẽ bỏ mọi PDF còn trống. `trang` đã cache theo chữ ký từng file (`td.py:1665`) nên file được gán vai trò muộn vẫn được đọc ở lần chạy sau, không cần sửa cache.
 - [ ] **P2 – L1 + L3**: vai trò từ `_cauhinh`; Số BV trùng giữa các đợt/batch (thứ tự ở mục 2, L3). Đo lại trên GBIA: P2 riêng phải ra 5/9 dòng LLM; sau P3 (luật `material status`, `approved` + Số BV) ≥ 8/9.
 - [ ] **P3 – L2 + CHUNG/RIÊNG**: `luat_vaitro.json` + `.local.json`; đưa regex hiện có của `vai_tro_doan` sang file luật chung (code chỉ còn bộ máy áp luật); lệnh `kiemke --de-xuat-luat` (so vai trò cuối với đoán của máy → luật đề xuất, tự xếp CHUNG/RIÊNG); lệnh duyệt cho người quản lý; đếm `trung`/`bi_sua`.
@@ -121,17 +122,17 @@ Máy cũ đoán sai ở SOFITEL (14): 4 annex mẫu hợp đồng `Tham khảo`�
 | File BOQ trong `_cauhinh` → Chính | L1 | 1/1 | 1/1 | 1/1 | TCX 1/1 |
 | Trùng nội dung (md5/size, CRC trong zip) với file **đợt trước** → Bản cũ/Trùng, giữ bản đầu | L3 | 219/219 | 0 lần áp | – | Phải **khác đợt**: trùng cùng đợt ở SOFITEL (Preamble ở cả Phase 1 và 2, logo trong zip MEP) là đúng cả 2 → bản đầu 23/23 sai khi không có điều kiện này. Không đè `Ngoài scope` |
 | Cùng Số BV, PDF ở thư mục/đợt khác → cũ = Bản cũ/Trùng, mới = Bổ sung/Thay thế | L3 | – | – | 4/4 | thứ tự theo đợt/batch |
-| DWG có PDF cùng tên/Số BV → Bản cũ/Trùng; không có PDF → để trống + cờ XEM | L2 chung (đặc trưng `co_pdf_cung_ten`) | **0/296** (kiểm lại 02/12; 295/296 cũ là nhãn LLM "DWG, đã có PDF", máy không tự ra) | (tool cũ đã gán) | – | Blanca có **507** DWG, 24 PDF; 0 DWG có `Số BV`, 0 DWG trùng tên PDF (PDF gộp nhiều tờ, DWG từng tờ trong `CAD_…/`). Cần đặc trưng mới, xem mục 10. Sai 1 = F0435 (DWG không có PDF). **Không** rẽ theo mẫu: TCX (`mau: tu_lap_vn`) LLM cũng gán `\.dwg$` → Bản cũ/Trùng vì đã có PDF (`TCX FILE_INDEX.kiemke.json`) |
+| DWG có PDF cùng tên/Số BV → Bản cũ/Trùng; không có PDF → để trống + cờ XEM | L2 chung (đặc trưng `co_pdf_cung_ten`) | **0/306** (kiểm lại 02/12; 295/296 cũ là nhãn LLM "DWG, đã có PDF", máy không tự ra; 306 = 507 − 201 DWG trùng khác đợt, mục 11) | (tool cũ đã gán) | – | Blanca có **507** DWG, 24 PDF; 0 DWG có `Số BV`, 0 DWG trùng tên PDF (PDF gộp nhiều tờ, DWG từng tờ trong `CAD_…/`). Cần đặc trưng mới, xem mục 10. Sai 1 = F0435 (DWG không có PDF). **Không** rẽ theo mẫu: TCX (`mau: tu_lap_vn`) LLM cũng gán `\.dwg$` → Bản cũ/Trùng vì đã có PDF (`TCX FILE_INDEX.kiemke.json`) |
 | Ảnh jpg/png/heic → Tham khảo | L2 chung | 224/224 | – | – | thấp hơn `Ngoài scope` (SOFITEL ảnh trong zip MEP) |
-| Chuỗi Làm rõ cùng **tên chuẩn** ở nhiều đợt → bản mới nhất (hoặc bản trong `_cauhinh.tcq` / `_cauhinh.takenote`) giữ Làm rõ + `Thay thế cho`, bản còn lại Bản cũ/Trùng | L1+L3 | – | **8/9** lỗi máy cũ (kiểm lại 01/12) | – | Tên chuẩn (MÁY): chỉ tên file, NFC, chữ thường, bỏ hậu tố `[-_ .]+(updated?\|final\|rev[-_. ]*\w+\|r\d+\|v\d+)$` ngay trước đuôi (bắt buộc có dấu tách: bản cũ `[-_ ]*` cắt `floor1→floo`, `preview→p`, gộp sai `floor1`/`floor2`; `rev[-_. ]*` để bắt `_Rev-05`); **giữ số** (`tcq.05` ≠ `tcq.01`) và giữ đuôi. Nhóm SOFITEL ra: `tcq.xlsx` 7 file (anchor `tcq` F0604, 6 bản cũ), `takenote` F0002 (anchor) + F0634, `tcq.05-replied.pdf` F1161 (đợt 7) + **F1165** (`-updated`, đợt 8) → F1165 mới hơn giữ Làm rõ, `Thay thế cho` F1161. File replied từng đợt (F0603/F0606/F0609/F0632/F1149/F1173), F0013, F0630 mỗi file 1 nhóm → không đụng. Anchor `_cauhinh` không phải bản mới nhất, hoặc không xếp được đợt → Cờ XEM. Lỗi thứ 9 **F0607** (`tcq.01-replied.xlsx`, bị gộp vào TCQ gộp F0604) không có tên chung với file nào → để L5 (luật cho 1 ca là khớp ép) |
+| Chuỗi Làm rõ cùng **tên chuẩn** ở nhiều đợt → bản mới nhất (hoặc bản trong `_cauhinh.tcq` / `_cauhinh.takenote`) giữ Làm rõ + `Thay thế cho`, bản còn lại Bản cũ/Trùng | L1+L3 | – | **8/9** lỗi máy cũ (kiểm lại 01/12) | – | Tên chuẩn (MÁY): chỉ tên file, NFC, chữ thường, bỏ hậu tố `[-_ .]+(updated?\|final\|rev(?:[-_. ]+\w+\|\d+)\|r\d+\|v\d+)$` ngay trước đuôi (bắt buộc có dấu tách: bản cũ `[-_ ]*` cắt `floor1→floo`, `preview→p`, gộp sai `floor1`/`floor2`; `rev` phải theo sau bởi dấu tách hoặc số để bắt `_Rev-05`/`REV.00`/`rev01` mà không ăn `_review`/`_revised` — chạy thử 02/12); **giữ số** (`tcq.05` ≠ `tcq.01`) và giữ đuôi. Nhóm SOFITEL ra: `tcq.xlsx` 7 file (anchor `tcq` F0604, 6 bản cũ), `takenote` F0002 (anchor) + F0634, `tcq.05-replied.pdf` F1161 (đợt 7) + **F1165** (`-updated`, đợt 8) → F1165 mới hơn giữ Làm rõ, `Thay thế cho` F1161. File replied từng đợt (F0603/F0606/F0609/F0632/F1149/F1173), F0013, F0630 mỗi file 1 nhóm → không đụng. Anchor `_cauhinh` không phải bản mới nhất, hoặc không xếp được đợt → Cờ XEM. Lỗi thứ 9 **F0607** (`tcq.01-replied.xlsx`, bị gộp vào TCQ gộp F0604) không có tên chung với file nào → để L5 (luật cho 1 ca là khớp ép) |
 | Annex / specimen of contract → Ngoài scope (thay vì Tham khảo) | L2 chung | – | sửa được 4 | – | theo bảng vai trò bước 1: "annex hợp đồng mẫu" = Ngoài scope |
 
-**Kết quả:** ~~Blanca máy tự gán 751/773, đúng 750 (99,9%)~~ → sửa 02/12: 750/773 = **97,0%** độ phủ (99,9% là độ chính xác trên file đã gán), và chỉ đạt nếu có đặc trưng DWG thay `co_pdf_cung_ten`; với luật như cũ chỉ còn ~455/773 (58,9%), rớt cổng ≥ 95%; LLM còn ~22 file (PDF/xlsx cần đọc mail). GBIA: L1 (F0001) + L3 Số BV trùng (F0007, F0008, F0014, F0015) = 5/9 dòng LLM; thêm luật 4c `material status` (F0003) = 6/9; thêm `approved` + có Số BV (2 dòng `_loc` Batch 1/2) = 8/9; còn F0002 (Basic Design) cho LLM. Ghi chú "PDF scan" của 2 dòng Batch cần L4 nhưng không ảnh hưởng vai trò. TCX gần như toàn luật thư mục riêng dự án → vẫn LLM, nhưng chỉ 10 dòng `_loc` nên rẻ.
+**Kết quả:** ~~Blanca máy tự gán 751/773, đúng 750 (99,9%)~~ → sửa 02/12: 750/773 = **97,0%** độ phủ (99,9% là độ chính xác trên file đã gán), và chỉ đạt nếu có đặc trưng DWG thay `co_pdf_cung_ten`; không có luật DWG chỉ còn **445/773 (57,6%)** = 1 BOQ + 1 msg + 219 L3 (201 DWG, 12 png, 3 pdf, 3 jpg) + 224 ảnh, còn 306 DWG + 22 file (21 PDF, 1 xlsx) cần đọc mail; tính riêng file không phải DWG: 244/266 = 91,7% (mục 11). GBIA: L1 (F0001) + L3 Số BV trùng (F0007, F0008, F0014, F0015) = 5/9 dòng LLM; thêm luật 4c `material status` (F0003) = 6/9; thêm `approved` + có Số BV (2 dòng `_loc` Batch 1/2) = 8/9; còn F0002 (Basic Design) cho LLM. Ghi chú "PDF scan" của 2 dòng Batch cần L4 nhưng không ảnh hưởng vai trò. TCX gần như toàn luật thư mục riêng dự án → vẫn LLM, nhưng chỉ 10 dòng `_loc` nên rẻ.
 
 ### 4c. Luật ứng viên xếp CHUNG / RIÊNG (từ `_loc` LLM đã viết)
 | Luật LLM đã viết | Dự án | Xếp | Dạng chung đề xuất |
 |---|---|---|---|
-| `\.dwg$` → Bản cũ/Trùng | TCX | CHUNG | DWG có PDF cùng tên/Số BV (bảng 4b) |
+| `\.dwg$` → Bản cũ/Trùng | TCX | CHUNG **có điều kiện** | đặc trưng DWG mới (thư mục CAD ↔ PDF cùng cấp, mục 10, đo ở P2); `co_pdf_cung_ten` đã loại (0/306 Blanca). Không đạt → không thành luật chung, DWG để L5 1 dòng `_loc` |
 | `/Render/` → Tham khảo | TCX | CHUNG | `render|concept|perspective` → Tham khảo |
 | `^PHẠM VI CÔNG VIỆC` → Scope | TCX | CHUNG | `ph[aạ]m vi c[oô]ng vi[eệ]c` (cùng nghĩa PVCV) → Scope |
 | `09[b-e] ` annex → Ngoài scope | SOFITEL | CHUNG | `specimen|annex|mẫu hợp đồng` → Ngoài scope |
@@ -147,7 +148,7 @@ Máy xếp CHUNG/RIÊNG theo mục 1 sẽ phải ra đúng bảng này: đây l�
 ### 4d. Bộ đáp án đo
 - P0 chính thức (khi code): chép 4 bộ FILE_INDEX (chỉ ID, Đường dẫn, Trong zip, Loại, Số BV, Đợt, Vai trò cuối, Thay thế cho) + chữ ký → `DOCS\scan-toi-uu\tender-test\kiemke_mau\<DA>\`; `do_kiemke.py` (MÁY) in bảng 4a/4b.
 - Chỉ số: % file máy tự gán đúng; số dòng LLM phải viết; số luật CHUNG trúng ở dự án khác dự án sinh ra nó; luật CHUNG nào sai > 0 ở dự án nào.
-- Cổng nhận: mỗi luật CHUNG đúng 100% trên 4 dự án (sai thì thêm điều kiện hoặc hạ xuống XEM), Blanca ≥ 95% máy tự gán.
+- Cổng nhận: mỗi luật CHUNG đúng 100% trên 4 dự án (sai thì thêm điều kiện hoặc hạ xuống XEM). Blanca: có đặc trưng DWG → ≥ 95% máy tự gán trên 773 file; không có → cổng đổi thành **số dòng LLM ≤ 23** (1 dòng `_loc` DWG + 22 file), không dùng % vì phần không DWG chỉ đạt 244/266 = 91,7% (mục 11).
 
 ## 5. Thứ tự làm (sửa sau P0)
 1. P1 cổng L6.  2. P2 L1 + L3 (trùng nội dung khác đợt, Số BV, chuỗi TCQ) — lợi lớn nhất (Blanca −219 dòng LLM).  3. P3 luật CHUNG/RIÊNG + đưa luật 4b/4c vào kho chung (duyệt trong chat).  4. P4 L4 (PDF scan, tiêu đề trang 1).
@@ -206,9 +207,9 @@ Sơ đồ vẽ đúng code **hiện tại** (chưa có L0–L6). Kiểm từng �
 ## 10. Phản biện lần 3 02/12 (audit ngoài; đã kiểm với code + dữ liệu)
 | Ý phản biện | Kết luận | Đã sửa ở |
 |---|---|---|
-| Luật DWG `co_pdf_cung_ten` khớp 0/296 ở Blanca, không phải 295/296 | **Đúng, chặn cổng Blanca ≥ 95%**. 507 DWG, 24 PDF; 0 `Số BV`, 0 trùng tên (`_ACTIVE\Blanca_City\10_TENDER\_data\FILE_INDEX.kiemke-tool.json`); 303 ghi chú LLM "DWG, đã có PDF" (`FILE_INDEX.kiemke.json`). 99,9% là độ chính xác, độ phủ là 97,0% | 4b, Kết quả |
+| Luật DWG `co_pdf_cung_ten` khớp 0/306 ở Blanca (ghi 296 là sai, sửa ở mục 11), không phải 295/296 | **Đúng, chặn cổng Blanca ≥ 95%**. 507 DWG, 24 PDF; 0 `Số BV`, 0 trùng tên (`_ACTIVE\Blanca_City\10_TENDER\_data\FILE_INDEX.kiemke-tool.json`); 303 ghi chú LLM "DWG, đã có PDF" (`FILE_INDEX.kiemke.json`). 99,9% là độ chính xác, độ phủ là 97,0% | 4b, Kết quả |
 | L3: "trùng nội dung giữ bản đầu" ngược "Số BV / tên chuẩn giữ bản mới" | Đúng. Chốt: trùng nội dung chạy trước; md5↔CRC so bằng CRC32 file đĩa khi cùng size; "khác đợt" = chuỗi cột `Đợt` | mục 2 L3 |
-| `(gốc)` có `dot_of` = 0 → F0002 bị xếp cũ hơn F0634 | Đúng cơ chế (`td.py:241-243`), hậu quả chỉ là **cờ XEM thừa** (anchor `_cauhinh` vẫn giữ Làm rõ). "F0002 mới hơn" chưa chứng minh (F0002 8,9 MB, mtime sớm hơn F0634 154 s, `_chuky.json`). Chốt `(gốc)` = 999 | mục 2 L3 |
+| `(gốc)` có `dot_of` = 0 → F0002 bị xếp cũ hơn F0634 | Đúng cơ chế (`td.py:244`), hậu quả chỉ là **cờ XEM thừa** (anchor `_cauhinh` vẫn giữ Làm rõ). "F0002 mới hơn" chưa chứng minh (F0002 8,9 MB, mtime sớm hơn F0634 154 s, `_chuky.json`). Chốt `(gốc)` = 999 | mục 2 L3 |
 | Cú pháp CLI đặt GOC sai/thiếu | Đúng (`td.py:3778` lấy `rest[0]` làm GOC) | 1b |
 | `doc_file` cho xlsx | Một phần: `xem()` không sheet chỉ trả tên sheet (đúng); "chỉ nhận đường dẫn" sai (openpyxl nhận BytesIO); `.xls`/xlsx trong zip = 0 file ở 4 dự án. Thêm `doc_file.dai`, PDF 0 trang, try/except | P4 |
 | `merge()`: `tool_val` là tuple, `(xóa)`, cờ khi user sửa | Đúng | P1 |
@@ -217,4 +218,13 @@ Sơ đồ vẽ đúng code **hiện tại** (chưa có L0–L6). Kiểm từng �
 | `check` đã bắt thiếu Vai trò; chỗ cần sửa là `trang` + `docsau` | Đúng (`COT.json:16` `bat_buoc`; `docsau.py:1601`, không phải 1599) | P1 |
 | `COT.json` modified ở `.claude\skills` | **Sai**: 2 đường dẫn cùng blob `9a1215b…`, `git diff` rỗng; chỉ lệch stat qua junction | – |
 
-**Đặc trưng DWG thay `co_pdf_cung_ten` (đo thử 02/12, script tạm, chưa code):** "nhánh thư mục có PDF" (đi lên thư mục cha tới khi gặp thư mục chứa PDF) trúng 306/306 DWG sau L3, nhưng 149 chỉ trúng ở cấp 2 (ngay dưới đợt) và **F0435 cũng trúng** → quá rộng; cấp ≥ 3 chỉ 157. Hướng đo ở P2: so tên **thư mục CAD với PDF cùng cấp** (`CAD_BUILT-IN&DOOR-REV.00` ↔ `1BR_BUILT-IN&DOOR.pdf`, `…/CAD/` ↔ `…/PDF/`). Không đạt ≥ 95% thì DWG để L5 với 1 dòng `_loc` (như TCX) — vẫn rẻ, và cổng Blanca tính lại không gồm DWG.
+**Đặc trưng DWG thay `co_pdf_cung_ten` (đo thử 02/12, script tạm, chưa code):** "nhánh thư mục có PDF" (đi lên thư mục cha tới khi gặp thư mục chứa PDF) trúng 306/306 DWG sau L3, nhưng 149 chỉ trúng ở cấp 2 (ngay dưới đợt) và **F0435 cũng trúng** → quá rộng; cấp ≥ 3 chỉ 157. Hướng đo ở P2: so tên **thư mục CAD với PDF cùng cấp** (`CAD_BUILT-IN&DOOR-REV.00` ↔ `1BR_BUILT-IN&DOOR.pdf`, `…/CAD/` ↔ `…/PDF/`). Không đạt ≥ 95% thì DWG để L5 với 1 dòng `_loc` (như TCX) — vẫn rẻ; cổng Blanca khi đó = số dòng LLM ≤ 23 (không tính lại % không gồm DWG: chỉ 91,7%, mục 11).
+
+## 11. Phản biện lần 4 02/12 (audit ngoài; đã kiểm với code + dữ liệu)
+| Ý phản biện | Kết luận | Đã sửa ở |
+|---|---|---|
+| Blanca: DWG sau L3 là 306, không phải 296; máy gán khi không có luật DWG = 445/773 (57,6%), không phải ~455 (58,9%); 4c + cổng còn giữ luật DWG cũ | **Đúng**, đo lại bằng script tạm (`_chuky.json` md5+size, cột `Đợt`, `FILE_INDEX.kiemke-tool.json`): 507 DWG; trùng khác đợt 219 = 201 DWG + 12 png + 3 pdf + 3 jpg; 10 DWG trùng cùng đợt (296 = 507 − 201 − 10 là con số sai); ảnh 239, 15 nằm trong 219 → 224. **Thêm:** cổng dự phòng "tính lại không gồm DWG" cũng rớt (244/266 = 91,7%) → đổi cổng dự phòng sang số dòng LLM | 4b, Kết quả, 4c, 4d, mục 10 |
+| `merge()`: `b == "user"` vừa xóa cờ vừa ghi `XEM` | **Đúng**. Chốt theo `code_id.co_highlight` (`_core/code_id.py:217-219`, User không highlight): user → cờ rỗng, không `XEM`, không giữ `Luật chưa duyệt`; chỉ LLM khác nháp máy mới ghi `XEM` | P1 |
+| Regex `rev[-_. ]*\w+` ăn `_review`/`_revised` | **Đúng**, chạy thử: cũ `x_review→x`, `x_revised→x`; mới `rev(?:[-_. ]+\w+\|\d+)` giữ nguyên 2 tên này, vẫn bắt `Rev-05`, `REV.00`, `rev01`, `rev_final`. Nhóm 8/9 SOFITEL không đổi (chỉ dùng `-updated`) | 4b |
+| Luật thiếu trường `id` | **Đúng** | mục 1 |
+| `(gốc)` quy đổi ở đâu; dòng `dot_of` | **Đúng**: `dot_of` = `td.py:241-248`, `(gốc)` trả 0 ở `:244`; còn dùng ở `:661`, `:717`, `:1413`, `:1446` → chỉ quy đổi trong L3 | mục 2 L3 |
