@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections import Counter, OrderedDict
 
 import td
@@ -173,7 +174,8 @@ def profile_cum(prof, r):
     c3 = s(r.get("Mã cấp 3"))
     if not c3 or _fold(c3).startswith("khong ro"):
         return CHUA_PL
-    return next((n for n, x in prof["profile"].items() if c3 in x.get("cap3", [])), "CHUNG")
+    c3 = unicodedata.normalize("NFC", c3)  # bang_ma có tên dựng sẵn kiểu tổ hợp (NFD, vd "Phụ kiện Khác"): so theo NFC
+    return next((n for n, x in prof["profile"].items() if c3 in {unicodedata.normalize("NFC", y) for y in x.get("cap3", [])}), "CHUNG")
 
 
 def hop_dong(prof, ten, dv):
@@ -1578,6 +1580,13 @@ def kiem(p, res, buoc_da):
         thieu = [k for c in cum.values() for k in c["khoa"] if not s(res["SCOPE"].get(k, {}).get("Độ tin cậy"))]
         if thieu:
             errs.append(f"SCOPE: {len(thieu)} dòng đọc sâu thiếu 'Độ tin cậy' (bước tincay) vd: {', '.join(thieu[:6])}")
+        lech_tc = []
+        for c, info in cum.items():  # 7e nâng/hạ phải ghi cho mọi Khóa của cụm; khác nhau = sót dòng (hoặc user sửa riêng 1 dòng)
+            muc = Counter(s(res["SCOPE"].get(k, {}).get("Độ tin cậy")) for k in info["khoa"] if s(res["SCOPE"].get(k, {}).get("Độ tin cậy")))
+            if len(muc) > 1:
+                lech_tc.append(f"{c} ({', '.join(f'{m} {n}' for m, n in muc.most_common())})")
+        if lech_tc:
+            xem.append(f"Độ tin cậy khác nhau trong cùng cụm: {len(lech_tc)} cụm — ghi cho mọi Khóa của cụm (_loc theo Cụm đọc), vd: {'; '.join(lech_tc[:6])}")
         for k, r in res["ISSUES"].items():
             if r.get("Trạng thái") in (None, "", "MỞ") and r.get("Mức") == "CAO":
                 xem.append(f"Issue {k} ({r.get('Cụm đọc')}) mức CAO đang mở: {s(r.get('Nội dung'))[:70]}")

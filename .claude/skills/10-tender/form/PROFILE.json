@@ -1,7 +1,7 @@
 {
  "_ghi_chu": "Hồ sơ trường đọc sâu 7d theo loại món (Field Profile). docsau dùng file này lập danh sách cần kiểm cho từng trang và hợp đồng kiểm của từng cụm. Loại món lấy theo cột SCOPE 'Mã cấp 3' (đã phân loại ở bước ben/doichieu), không đoán từ mô tả BOQ. Mã cấp 3 không có trong 'cap3' của profile nào → CHUNG; cụm chưa có Mã cấp 3 hoặc 'KHÔNG RÕ' → CHƯA PHÂN LOẠI (dùng trường của CHUNG, check báo XEM). muc: BB = bắt buộc kết luận ở cấp cụm (CÓ / KHÔNG CÓ / KHÔNG THẤY có lý do / MÂU THUẪN), thiếu là LỖI ở check và hạ Độ tin cậy; DK = có thì ghi, không kiểm phủ. gia: true = trường quyết định giá (tincay). to: loại tờ thường thể hiện trường (MB mặt bằng, MBT mặt bằng trần, MĐ mặt đứng, MC mặt cắt, CT chi tiết, BTK bảng thống kê/legend/finish); chỉ để chỉ chỗ tìm, không bắt mọi tờ phải có. Không có 'to' = mọi tờ.",
- "phien_ban": "2026-11-16",
- "trang_thai": "Đã duyệt – user 16/11/2026",
+ "phien_ban": "2026-12-01",
+ "trang_thai": "Đã duyệt – user 16/11/2026; 01/12/2026 user chọn tách nhóm PHU_KIEN (HẠNG MỤC PHỤ KIỆN)",
  "chu_tri": "user (phòng tender)",
  "kl_dem": ["no", "nos", "no.", "nr", "nr.", "nrs", "cái", "cai", "bộ", "bo", "chiếc", "chiec", "ea", "pcs", "pc", "set", "sets", "unit", "units", "cánh", "canh", "item", "lot"],
  "loai_to": {
@@ -38,7 +38,7 @@
   },
   "CUA": {
    "ten": "Cửa",
-   "cap3": ["Cửa", "Công tác cửa gỗ", "Công tác cửa khác", "Công tác cửa kim loại (sắt, inox)"],
+   "cap3": ["Công tác cửa gỗ", "Công tác cửa khác", "Công tác cửa kim loại (sắt, inox)"],
    "truong": {
     "Kích thước BV": {"muc": "BB", "gia": true, "to": ["MĐ", "CT", "BTK"]},
     "Có cánh": {"muc": "BB", "gia": true, "to": ["MB", "MĐ", "BTK"]},
@@ -117,7 +117,7 @@
   },
   "LOOSE": {
    "ten": "Loose sản xuất",
-   "cap3": ["Loose sản xuất - Bàn", "Loose sản xuất - Ghế", "Loose sản xuất - Giường", "Loose sản xuất - Khác", "Loose sản xuất - Sofa", "Loose sản xuất - Thiết bị, Đồ chơi trẻ em", "Đồ nội thất"],
+   "cap3": ["Loose sản xuất - Bàn", "Loose sản xuất - Ghế", "Loose sản xuất - Giường", "Loose sản xuất - Khác", "Loose sản xuất - Sofa", "Loose sản xuất - Thiết bị, Đồ chơi trẻ em"],
    "truong": {
     "Kích thước BV": {"muc": "BB", "gia": true, "to": ["MĐ", "CT", "BTK"]},
     "Mã hoàn thiện trên BV": {"muc": "BB", "gia": true, "to": ["MĐ", "CT", "BTK"]},
@@ -132,10 +132,20 @@
   },
   "MUA": {
    "ten": "Hàng mua sẵn / thiết bị",
-   "cap3": ["Loose mua sẵn", "Thiết bị bếp", "Thiết bị gym", "Thiết bị khác", "Thiết bị vệ sinh", "Đèn trang trí", "Rèm cửa", "Rug", "Đồ trang trí, nghệ thuật", "Trang trí Khác", "Biển hiệu", "Phụ kiện Khác"],
+   "cap3": ["Loose mua sẵn", "Thiết bị bếp", "Thiết bị gym", "Thiết bị khác", "Thiết bị vệ sinh", "Đèn trang trí", "Rèm cửa", "Rug", "Đồ trang trí, nghệ thuật", "Trang trí Khác", "Biển hiệu"],
    "truong": {
     "Kích thước BV": {"muc": "DK", "to": ["MĐ", "CT", "BTK"]},
     "Mã hoàn thiện trên BV": {"muc": "DK", "to": ["MĐ", "BTK"]},
+    "Khu": {"muc": "BB", "to": ["MB", "BTK"]}
+   }
+  },
+  "PHU_KIEN": {
+   "ten": "Phụ kiện (cửa, nội thất, khác)",
+   "cap3": ["Cửa", "Đồ nội thất", "Phụ kiện Khác"],
+   "truong": {
+    "Mã hoàn thiện trên BV": {"muc": "DK", "gia": true, "to": ["BTK", "CT"]},
+    "Kích thước BV": {"muc": "DK", "to": ["CT", "BTK"]},
+    "Phần ngoài phạm vi": {"muc": "DK", "to": ["BTK"]},
     "Khu": {"muc": "BB", "to": ["MB", "BTK"]}
    }
   },

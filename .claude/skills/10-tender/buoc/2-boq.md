@@ -13,7 +13,7 @@ Tool `boq` đã tách: mỗi dòng có số Item (hoặc có KL + ĐV) = 1 dòng
 ## BOQ ra bản mới (chạy lại `boq`)
 Khóa dòng là số hàng, nên BOQ chèn/xóa hàng thì khóa cũ trỏ sang dòng khác. Lệnh `boq` tự khớp dòng cũ ↔ mới theo nội dung (Vùng, Nhóm, Mục phụ, Mô tả BOQ, ĐV; không xét Item, KL) rồi đổi khóa trong mọi file `_data`. Bản gốc ở `_data\_dot\boq_<giờ>\`.
 1. Trước khi chạy thật: `py -I "<TOOL>" boq <GOC> --thu`. Xem số dòng khớp, cũ không còn, dòng mới, nội dung đổi. Nhiều dòng "cũ không còn" mà BOQ chỉ sửa ít → dừng, báo user (có thể đổi mẫu cột, đổi tên nhóm hàng loạt).
-2. Chạy `boq`. Đọc `_data\_dot\boq_<giờ>.json`: `moi` = dòng chưa có kết quả, `doi_noi_dung` = dòng giữ kết quả cũ nhưng phải xem lại (cột nào đổi), `xoa` = dòng bị bỏ (kết quả cũ ở `_dong_bo.json`).
+2. Chạy `boq`. Đọc `_data\_dot\boq_<giờ>.json`: `moi` = dòng chưa có kết quả, `doi_noi_dung` = dòng giữ kết quả cũ nhưng phải xem lại (cột nào đổi), `xoa` = dòng bị bỏ (kết quả cũ ở `_dong_bo.json`), `doi_dai_dien` = cụm đọc sâu mất dòng đại diện được chuyển sang dòng còn lại đầu tiên (QUAN_SAT, ISSUES, `_gemini_so`, ô cấp cụm như `Kích thước BV`, `Mã hoàn thiện` đi theo; ô riêng sẵn có của dòng nhận giữ nguyên). Cụm mất hết dòng bị bỏ khỏi `_docsau.json` → `check` báo QUAN_SAT mồ côi.
 3. Dòng mới và dòng đổi nội dung: giao lại `phanloai`, bước 3, 6, 7, `ben`, đọc sâu cho đúng các khóa đó (`thaydoi` cũng liệt kê). `check` báo LỖI ở chỗ còn `(đã xóa: …)` (vd `Dòng BOQ` của TCQ) → sửa tay chỗ đó.
 
 ## Trước khi trả kết quả

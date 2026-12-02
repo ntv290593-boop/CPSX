@@ -1,7 +1,8 @@
 # Flowchart skill 10-tender
 
-> Cập nhật lần cuối: 2026-11-11 (3b `dongbo` chuyển _data giữa 2 máy); trước đó 2026-11-09 chiều (rà soát tool: build không dựng bản CĐT trừ khi `--cdt`, ghi file tạm rồi thay; nhận hàng BOQ_TRACK theo khóa trong công thức, chèn/xóa cột cũng dừng; check báo JSON hỏng thay vì văng lỗi, sheet BOQ bị bỏ, ngày không có thật; TCQ trùng STT không mất câu; DMVT bảng xlsx hết cắt 3000 hàng; spec_boc giữ mã phụ của khối); trước đó 2026-11-09 sáng (3a `guilink`)
+> Cập nhật lần cuối: 2026-12-01 (rà soát: nhóm profile `PHU_KIEN`; 2a BOQ mới xóa dòng đại diện → chuyển cụm; check Độ tin cậy lệch trong cụm; `kiem_boq` ghi `VIEC_MO.kiemboq-tool.json`; danh sách sheet ẩn theo code); trước đó 2026-11-16/17 (phần 10: 7d đọc theo trang, `doc-trang`, `luu`, `xemcum --gon`, TRÙNG SỐ — xem CHANGELOG); trước đó 2026-11-11 (3b `dongbo` chuyển _data giữa 2 máy); trước đó 2026-11-09 chiều (rà soát tool: build không dựng bản CĐT trừ khi `--cdt`, ghi file tạm rồi thay; nhận hàng BOQ_TRACK theo khóa trong công thức, chèn/xóa cột cũng dừng; check báo JSON hỏng thay vì văng lỗi, sheet BOQ bị bỏ, ngày không có thật; TCQ trùng STT không mất câu; DMVT bảng xlsx hết cắt 3000 hàng; spec_boc giữ mã phụ của khối); trước đó 2026-11-09 sáng (3a `guilink`)
 > Trạng thái: 8 bước + `bo_thu_muc` (GĐ0 plan Code ID/DMVT) + `tim --ma`, vai trò Scope (GĐ1) + `phanloai` Code ID (GĐ2, `nho.json` chờ user duyệt) + droplist, `Code ID`, `Bên thực hiện`, highlight ở sheet BOQ (GĐ3) + `CAU_TAO`, `PHAN_VIEC`, `ben`, `goi`, droplist bên theo `_ben.json` (GĐ3b, danh sách bên đang tạm) + `VL_XUATHIEN`, bảng `AREA`, `Link vật liệu` (GĐ4) + `dmvt`, `Link vật tư` (GĐ5, mục nhóm Finishes, Sanitary đang tạm) + `chu`, `anh`, `mail`, `xem` qua `_core/doc_file.py` (GĐ6) đã làm + đọc sâu toàn gói chuyển từ 01-scan (`docsau`, `gemini`, `neo`, `tincay`, `so`, `do`; phần 10) đã làm, kiểm thử bằng dữ liệu mẫu và thử lệnh trên bản sao CTX, các bước LLM 7c–7e chưa chạy trên dự án thật + dự án chưa có BOQ CĐT (mẫu `tu_lap_vn`, `lap_boq.py`; phần 9) đã build thật CTX, dòng cửa lấy vật liệu từ tag tờ cửa, `cua_ma_khung` (02/11, chưa commit) + add-in `SRC_LINKS` mở được khi chuyển file, mở từ SharePoint, máy khác cài bằng xlam rời. Main Lobby SOFITEL (BOQ thứ 2) chưa làm, chờ user quyết.
+> Sơ đồ kiến trúc (hình): [10-tender_kien-truc.html](10-tender_kien-truc.html).
 > Quy tắc cập nhật: xem [README.md](README.md). Lịch sử thay đổi: [CHANGELOG.md](CHANGELOG.md).
 
 Sơ đồ gồm 11 phần (0–10): luồng tổng, kiểm kê, chạy lại khi có đợt mới, gộp dữ liệu và build, điểm thiết kế, phân loại Code ID, bên thực hiện và gửi nhà thầu phụ, sổ xuất hiện vật liệu, danh mục vật tư, dự án chưa có BOQ CĐT, đọc sâu toàn gói.
@@ -193,11 +194,15 @@ Bước đã có `*.<buoc>*.json` thì bỏ qua, trừ khi user bảo chạy l�
    _thaydoi, _lap_boq_dong), kể cả _gemini_so\<cụm>.json (đổi cả tên file)
    bản gốc → _data\_dot\boq_<giờ>\
    dòng có Khóa của dòng đã xóa → bỏ, lưu _dot\boq_<giờ>\_dong_bo.json
+   cụm đọc sâu mất dòng đại diện, còn dòng khác → đại diện mới = dòng còn lại đầu tiên (doi_dai_dien):
+     Cụm đọc / QUAN_SAT / ISSUES / _docsau.json / _gemini_so đổi theo; ô cấp cụm (COT_CUM) của dòng xóa
+     chuyển sang dòng mới trong cùng file SCOPE (ô riêng sẵn có giữ); cụm mất hết dòng → bỏ khỏi _docsau.json
+     → check báo XEM QUAN_SAT mồ côi ngay
    khóa đã xóa ở cột khác (TCQ_LOG Dòng BOQ…) → "(đã xóa: <sheet> dòng <n>)", check báo LỖI để sửa
    _loc theo Khóa/Dòng/Cụm đọc → XEM, sửa tay
         │
         ▼
- _dot\boq_<giờ>.json: bản đồ khóa, dòng xóa, dòng mới, dòng đổi nội dung (cột nào)
+ _dot\boq_<giờ>.json: bản đồ khóa, dòng xóa, dòng mới, dòng đổi nội dung (cột nào), doi_dai_dien
  _boq_cho_build.json: bản đồ từ khóa của lần build trước (ghép nếu boq chạy nhiều lần trước build)
         │
         ▼
@@ -251,7 +256,8 @@ Bước đã có `*.<buoc>*.json` thì bỏ qua, trừ khi user bảo chạy l�
               Máy khác: chép SRC_LINKS.xlam vào %APPDATA%\Microsoft\Excel\XLSTART
                 (gói _MASTER\vba\GUI_CHO_NGUOI_KHAC: xlam + HUONG DAN CAI.txt; Cortex chặn file .bat tự giải mã)
                 Bản cũ (trước 02/11) báo "Khong tim thay file: C:\...\Documents\https:\..." → thay xlam mới
-            Ẩn sheet: SCOPE, DWG, KHU, AREA, VL_XUATHIEN (không dựng hyperlink), _LINKS, _CODE;
+            Ẩn sheet: SCOPE, DWG, KHU, AREA, VL_XUATHIEN, QUAN_SAT, TRANG_QS, BOQ_MAP, DAY_TUONG, SPEC, PAGES
+                      (AN_DU_LIEU: không dựng hyperlink), _LINKS, _CODE;
                       CAU_TAO, PHAN_VIEC ẩn khi chưa có mẫu. Sửa ở sheet ẩn vẫn được kéo vào
         │
         ▼
@@ -538,7 +544,8 @@ lap_boq_buoc.py <GOC>         ghi MAT, DWG, KHU, SCOPE.banve, SCOPE.doichieu, _p
 phanloai → check (cấu trúc)
         │
         ▼
-kiem_boq.py <GOC>             kiểm đúng sai, độc lập với lap_boq.py → _kiem_boq.json, VIEC_MO
+kiem_boq.py <GOC>             kiểm đúng sai, độc lập với lap_boq.py → _kiem_boq.json, VIEC_MO.kiemboq-tool.json
+                              (tên cũ VIEC_MO.doichieu-2.json trùng nhóm 2 bước 7: tự bỏ nếu chỉ có dòng kiem_boq)
   K1 tờ link có mã không · K2 không nguồn · K3 PDF khớp số tờ · K4, K5 sót
   K6 đếm lại · K7 kích thước · K8 mã trùng
   không có _dwg_tag_cabin.json (dự án không cabin) → bỏ phần cabin; chưa có BOQ tự lập → LỖI rõ ràng
@@ -561,7 +568,8 @@ Chuyển từ 01-scan. `pd.py` không đổi (đóng băng), nên các hàm này
    ▼
  docsau  gom dòng cùng (mô tả, Mã VL, Mã spec/FF&E, bộ tờ Bản vẽ hiệu lực) thành CỤM; khóa cụm = Khóa dòng đầu
    │     ghi SCOPE.docsau-tool (Cụm đọc, nhãn Phạm vi nhà máy), BOQ_MAP.docsau-tool (mỗi dòng × khu)
-   │     HỢP ĐỒNG KIỂM mỗi cụm: profile theo Mã cấp 3 (form\PROFILE.json, user duyệt 16/11; thiếu = CHƯA PHÂN LOẠI → CHUNG)
+   │     HỢP ĐỒNG KIỂM mỗi cụm: profile theo Mã cấp 3 (form\PROFILE.json, user duyệt 16/11; 01/12 thêm PHU_KIEN cho
+   │       HW.DO/HW.FU/HW.OT; so tên theo NFC; thiếu = CHƯA PHÂN LOẠI → CHUNG)
    │       → trường BB (bắt buộc kết luận) / DK (có thì ghi) + loại tờ thường thể hiện; KL theo BV = BB khi ĐV đếm (no, nr, bộ…)
    │     _doc_trang.json: trang → món (đảo Bản vẽ hiệu lực), loại tờ đoán từ nhãn link/PAGES (MB, MBT, MĐ, MC, CT, BTK), nhóm chủ
    │       + Tên tờ sổ DWG chỉ khi số BV đó = đúng 1 trang (sổ ghi theo bộ thì không dùng)

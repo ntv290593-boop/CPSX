@@ -7,7 +7,7 @@
 `py -I "<TOOL>" tincay <GOC>` → `SCOPE.tincay-tool.json` (`Độ tin cậy`, `Issue` từng dòng), `BOQ_MAP.tincay-tool.json` (`Trạng thái` KHỚP/LỆCH/CHƯA ĐỌC, `Độ tin cậy`), `ISSUES.tincay-tool.json` (`DT01`…: chỉ cho cụm chưa có issue nào), `QUAN_SAT.tincay-tool.json` (dòng `Kiểm chéo Gemini số`) và `_tincay.json` (lý do từng cụm). Trên Blanca, bản 01-scan của tool có Độ tin cậy trùng LLM 91% và **lạc quan hơn** LLM ở 8/13 ca lệch, nên phải rà cả cụm tool chấm CAO, không coi nháp là kết quả.
 **Việc của bạn:** đọc `_tincay.json`, chỉ ghi những ô bạn đổi hoặc bổ sung. Ô bạn ghi thì thắng nháp tool. Dòng "CHUỖI SAI" tool in ra → issue `Cần đọc lại`.
 
-Mỗi cụm ghi ở dòng đại diện: `Mã hoàn thiện`, `Giả định tính giá` tự lan cho dòng cùng cụm. `Độ tin cậy` tool ghi từng dòng: nâng/hạ thì ghi cho mọi `Khóa` của cụm (`_loc` theo `Cụm đọc`).
+Mỗi cụm ghi ở dòng đại diện: `Mã hoàn thiện`, `Giả định tính giá` tự lan cho dòng cùng cụm. `Độ tin cậy` tool ghi từng dòng: nâng/hạ thì ghi cho mọi `Khóa` của cụm (`_loc` theo `Cụm đọc`); `check` báo XEM "Độ tin cậy khác nhau trong cùng cụm" khi sót dòng.
 
 ## Làm, cho từng cụm
 1. So 3 nguồn: **kích thước** (BOQ / BV), **KL** (BOQ_MAP từng khu), **vật liệu + mã hoàn thiện** (BOQ / MAT / nhãn trên BV), **phạm vi** (`Trạng thái`, TCQ còn hiệu lực). Mỗi chỗ lệch chưa có issue → thêm issue `D…`.

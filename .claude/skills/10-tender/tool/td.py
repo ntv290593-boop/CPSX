@@ -1012,6 +1012,41 @@ def doi_khoa(obj, ban_do, rx):
     return obj
 
 
+COT_KHOA_DONG = ("Khóa", "khoa", "Khóa KL")  # cột mang khóa dòng: dòng đã xóa giữ dấu (đã xóa: …) để bỏ dòng, không đổi sang đại diện mới
+
+
+def doi_dai_dien(p, ban_do):
+    """Cụm đọc sâu mất dòng đại diện (dòng BOQ bị xóa) mà còn dòng khác -> {khóa đại diện cũ: khóa mới của dòng còn lại đầu tiên}.
+    Giữ kết quả đọc sâu của cụm (QUAN_SAT, ISSUES, _gemini_so, ô cấp cụm) thay vì để mồ côi dưới dấu (đã xóa: …)."""
+    cum = (jload(p.f("_docsau.json")) or {}).get("cum") or {}
+    out = {}
+    for rep, info in cum.items():
+        if rep in ban_do and ban_do[rep] is None:
+            con = [ban_do.get(k, k) for k in (info or {}).get("khoa", []) if k != rep and ban_do.get(k, k)]
+            if con:
+                out[rep] = con[0]
+    return out
+
+
+def dau_xoa(k):
+    sh, hang = k.rsplit("!", 1)
+    return RX_XOA.format(sh.strip(), hang)
+
+
+def chuyen_cum(obj, dau, cot=None):
+    """Thay dấu (đã xóa: <đại diện cũ>) bằng khóa đại diện mới ở mọi chỗ trừ cột khóa dòng (COT_KHOA_DONG) và danh sách 'khoa' của cụm."""
+    if isinstance(obj, str):
+        for cu, moi in dau.items():
+            if cu in obj:
+                obj = obj.replace(cu, moi)
+        return obj
+    if isinstance(obj, list):
+        return [chuyen_cum(x, dau) for x in obj]
+    if isinstance(obj, dict):
+        return {chuyen_cum(k, dau): (v if k in COT_KHOA_DONG else chuyen_cum(v, dau)) for k, v in obj.items()}
+    return obj
+
+
 def ten_file_cum(c):  # như docsau: _gemini_so\<cụm>.json
     return re.sub(r'[\\/:*?"<>|]', "_", c) + ".json"
 
@@ -1031,12 +1066,14 @@ def chuyen_dot_boq(p, cu, moi, thu=False):
             cs = [c for c in COT_SO_BOQ if s(_txt(cu_k[k].get(c))) != s(_txt(moi_k[v].get(c)))]
             if cs:
                 doi_nd[v] = {"cu": k, "cot": cs, "cach": khop[k][1]}
+    doi_dd = doi_dai_dien(p, ban_do)
     cach = Counter(x[1].split(" ")[0] if x[1].startswith("gần") else x[1] for x in khop.values())
     print(f"\nBOQ bản mới so với lần boq trước: {len(cu)} → {len(moi)} dòng · khớp {len(da_khop)} ({dict(cach)}) · "
           f"đổi khóa {len([k for k in doi_ten if doi_ten[k]])} · cũ không còn {len(xoa)} · dòng mới {len(them)} · nội dung đổi {len(doi_nd)}")
     for tieu_de, ds in (("Cũ không còn (kết quả cũ bỏ, xem _dot)", [f"{k} {s(cu_k[k].get('Item'))} {s(cu_k[k].get('Mô tả BOQ'))[:70]}" for k in xoa]),
                         ("Dòng mới (chưa có kết quả, giao lại các bước)", [f"{k} {s(moi_k[k].get('Item'))} {s(moi_k[k].get('Mô tả BOQ'))[:70]}" for k in them]),
-                        ("Nội dung đổi (giữ kết quả, xem lại)", [f"{k} ← {x['cu']}: {', '.join(x['cot'])} ({x['cach']})" for k, x in doi_nd.items()])):
+                        ("Nội dung đổi (giữ kết quả, xem lại)", [f"{k} ← {x['cu']}: {', '.join(x['cot'])} ({x['cach']})" for k, x in doi_nd.items()]),
+                        ("Cụm đọc sâu mất dòng đại diện → chuyển sang dòng còn lại (giữ kết quả đọc sâu)", [f"{k} → {v}" for k, v in doi_dd.items()])):
         if ds:
             print(f"  {tieu_de}: {len(ds)}")
             for x in ds[:12]:
@@ -1052,6 +1089,7 @@ def chuyen_dot_boq(p, cu, moi, thu=False):
     os.makedirs(bk, exist_ok=True)
     rx = _rx_khoa({k.rsplit("!", 1)[0] for k in doi_ten})
     sua, bo_dong = [], defaultdict(list)
+    dau = {dau_xoa(k): v for k, v in doi_dd.items()}
     if doi_ten:
         for path in sorted(glob.glob(p.f("*.json")) + glob.glob(p.f(os.path.join("_gemini_so", "*.json")))):
             fn = os.path.relpath(path, p.d)
@@ -1063,16 +1101,36 @@ def chuyen_dot_boq(p, cu, moi, thu=False):
                 print(f"XEM: {fn} không đọc được JSON — không đổi khóa")
                 continue
             new = doi_khoa(raw, doi_ten, rx)
+            if dau:
+                new = chuyen_cum(new, dau)
+            if fn == "_docsau.json" and isinstance(new, dict) and isinstance(new.get("cum"), dict):  # dòng đã xóa ra khỏi cụm; cụm không còn dòng nào thì bỏ (check báo QUAN_SAT mồ côi)
+                for c in list(new["cum"]):
+                    info = new["cum"][c]
+                    if isinstance(info, dict) and isinstance(info.get("khoa"), list):
+                        info["khoa"] = [k for k in info["khoa"] if "(đã xóa:" not in s(k)]
+                        if not info["khoa"]:
+                            del new["cum"][c]
             ds = new.get("rows") if isinstance(new, dict) else new  # {"rows": [...]} hoặc list dòng (vd _comment_user)
             if isinstance(ds, list):
-                giu = []
+                giu, mang = [], []
                 for r in ds:  # dòng mang khóa dòng BOQ đã xóa (SCOPE, BOQ_MAP, _phanloai_llm…): bỏ, lưu lại; khóa ở cột khác giữ dấu để check báo
                     if isinstance(r, dict) and any("(đã xóa:" in s(r.get(c)) for c in ("Khóa", "khoa")):
                         bo_dong[fn].append(r)
+                        rep_moi = dau.get(s(r.get("Khóa")))
+                        o_cum = {c: r[c] for c in COT_CUM if c in r} if fn.startswith("SCOPE.") else {}
+                        if rep_moi and o_cum:  # ô cấp cụm ghi ở dòng đại diện cũ -> sang đại diện mới (ô riêng sẵn có của dòng đó giữ nguyên)
+                            mang.append((rep_moi, o_cum))
                         continue
                     giu.append(r)
                     if isinstance(r, dict) and "_loc" in r and any(c in ("Khóa", "Dòng", "Cụm đọc") for c in r["_loc"]):
                         print(f"XEM: {fn} có _loc theo số hàng BOQ {r['_loc']} — regex không đổi tự động, sửa tay")
+                for rep_moi, o_cum in mang:
+                    dich = next((r for r in giu if isinstance(r, dict) and "_loc" not in r and s(r.get("Khóa")) == rep_moi), None)
+                    if dich is None:
+                        giu.append({"Khóa": rep_moi, **o_cum})
+                    else:
+                        for c, v in o_cum.items():
+                            dich.setdefault(c, v)
                 if isinstance(new, dict):
                     new["rows"] = giu
                 else:
@@ -1086,7 +1144,7 @@ def chuyen_dot_boq(p, cu, moi, thu=False):
         # file _gemini_so mang tên cụm (= khóa dòng đại diện): đổi tên theo, 2 pha để không đè nhau
         d_gs = p.f("_gemini_so")
         if os.path.isdir(d_gs):
-            ten = {ten_file_cum(k): ten_file_cum(v) for k, v in doi_ten.items() if v}
+            ten = {ten_file_cum(k): ten_file_cum(v) for k, v in list(doi_ten.items()) + list(doi_dd.items()) if v}
             tam = []
             for fn in os.listdir(d_gs):
                 if fn in ten:
@@ -1105,7 +1163,7 @@ def chuyen_dot_boq(p, cu, moi, thu=False):
         jdump(os.path.join(bk, "_dong_bo.json"), bo_dong)
     jdump(os.path.join(d_dot, f"boq_{gio}.json"),
           {"ngay": gio, "boq": p.cfg.get("boq"), "so_dong": [len(cu), len(moi)], "ban_do": ban_do,
-           "cach": {k: v[1] for k, v in khop.items()}, "xoa": xoa, "moi": them, "doi_noi_dung": doi_nd, "file_sua": sua})
+           "cach": {k: v[1] for k, v in khop.items()}, "xoa": xoa, "moi": them, "doi_noi_dung": doi_nd, "doi_dai_dien": doi_dd, "file_sua": sua})
     if sua:
         print(f"Đổi khóa trong {len(sua)} file (bản gốc: {bk}): {', '.join(sua[:15])}{' …' if len(sua) > 15 else ''}")
     if bo_dong:

@@ -3397,6 +3397,136 @@ def gd7_build_co_doc_sau(tmp):
     assert not {"QUAN_SAT", "ISSUES", "ASK_USER", "RFI_LOG"} & set(wc.sheetnames)
 
 
+def _nap_tool():
+    """Nạp td/docsau/kiem_boq/code_id trong tiến trình (kiểm hàm thuần, không qua CLI)."""
+    for d in (os.path.join(ROOT, "SKILL", "10-tender", "tool"), os.path.join(ROOT, "SKILL", "_core")):
+        if d not in sys.path:
+            sys.path.insert(0, d)
+    import td as td_mod, docsau, kiem_boq, code_id
+    return td_mod, docsau, kiem_boq, code_id
+
+
+@kiem(7, "mau")
+def gd7_profile_phu_kien(tmp):
+    """01/12: HẠNG MỤC PHỤ KIỆN (HW.DO 'Cửa', HW.FU 'Đồ nội thất', HW.OT) vào nhóm PHU_KIEN, không vào CUA/LOOSE; so tên theo NFC."""
+    import unicodedata
+    _, docsau, _, _ = _nap_tool()
+    prof = docsau.nap_profile()
+    bm = json.load(open(os.path.join(ROOT, "_MASTER", "code_id", "bang_ma.json"), encoding="utf-8"))["rows"]
+    pc = lambda c3: docsau.profile_cum(prof, {"Mã cấp 3": c3})
+    for ma in ("HW.DO", "HW.FU", "HW.OT"):  # tên lấy nguyên từ bang_ma (HW.OT dựng kiểu NFD)
+        c3 = next(r["cap3"] for r in bm if r["ma"] == ma)
+        assert pc(c3) == "PHU_KIEN", (ma, pc(c3))
+    assert pc("Công tác cửa gỗ") == "CUA" and pc("Loose sản xuất - Bàn") == "LOOSE" and pc("Biển hiệu") == "MUA"
+    ten = {unicodedata.normalize("NFC", r["cap3"]) for r in bm}
+    tat = [unicodedata.normalize("NFC", c) for x in prof["profile"].values() for c in x["cap3"]]
+    assert len(tat) == len(set(tat)), "cap3 trùng giữa 2 profile"
+    assert not [c for c in tat if c not in ten], [c for c in tat if c not in ten]
+
+
+@kiem(7, "mau")
+def gd7_boq_moi_xoa_dai_dien_cum(tmp):
+    """01/12: BOQ bản mới xóa dòng đại diện cụm -> cụm chuyển sang dòng còn lại (QUAN_SAT, ISSUES, _gemini_so, ô cấp cụm giữ);
+    cụm mất hết dòng -> bỏ khỏi _docsau.json để check báo QUAN_SAT mồ côi ngay."""
+    import contextlib
+    import io
+    td_mod, docsau, _, _ = _nap_tool()
+
+    class FP:
+        d, cfg = tmp, {"boq": "x.xlsx"}
+        def f(self, n):
+            return os.path.join(tmp, n)
+    p = FP()
+    W = lambda fn, o: (os.makedirs(os.path.dirname(os.path.join(tmp, fn)), exist_ok=True), ghi(os.path.join(tmp, fn), o))
+    R = lambda fn: json.load(open(os.path.join(tmp, fn), encoding="utf-8"))
+    dong = lambda k, muc, mo="Tu ao go": {"Khóa": k, "Sheet": "S", "Item": "", "Vùng": "V", "Nhóm": "N", "Mục phụ": muc, "Mô tả BOQ": mo,
+                                          "ĐV": "cái", "KL BOQ": 1, "Mã phòng": "SK-01:1", "Ghi chú BOQ": ""}
+    cu = [dong("S!5", "A"), dong("S!6", "B"), dong("S!7", "C"), dong("S!9", "D", "Ke sach"), dong("S!11", "E", "Ban tra")]
+    moi = [dong("S!5", "B"), dong("S!6", "C"), dong("S!8", "D", "Ke sach")]  # xóa S!5 (đại diện cụm 3 dòng) và S!11 (cụm 1 dòng)
+    W("SCOPE.boq-tool.json", {"rows": cu})
+    W("_docsau.json", {"phien_ban": 3, "cum": {"S!5": {"khoa": ["S!5", "S!6", "S!7"]}, "S!9": {"khoa": ["S!9"]}, "S!11": {"khoa": ["S!11"]}}})
+    W("SCOPE.docsau-tool.json", {"rows": [{"Khóa": k, "Cụm đọc": c} for k, c in (("S!5", "S!5"), ("S!6", "S!5"), ("S!7", "S!5"), ("S!9", "S!9"), ("S!11", "S!11"))]})
+    W("SCOPE.docsau-1.json", {"rows": [{"Khóa": "S!5", "Kích thước BV": "600x400", "Mã hoàn thiện": "WD-01", "Trạng thái": "Base"},
+                                       {"Khóa": "S!6", "Mã hoàn thiện": "WD-09"}]})
+    W("SCOPE.tincay-tool.json", {"rows": [{"Khóa": k, "Độ tin cậy": "CAO"} for k in ("S!5", "S!6", "S!7", "S!9", "S!11")]})
+    W("QUAN_SAT.docsau-1.json", {"rows": [
+        {"Cụm đọc": "S!5", "Trường": "Kích thước BV", "Trạng thái": "CÓ", "Giá trị": "600x400", "Nguồn": "HÌNH", "Tờ · Chi tiết": "A-501"},
+        {"_chung": {"Cụm đọc": "S!9", "Nguồn": "HÌNH", "Tờ · Chi tiết": "A-502"}, "dong": [{"Trường": "Khu", "Trạng thái": "CÓ", "Giá trị": "SK-01"}]},
+        {"Cụm đọc": "S!11", "Trường": "Khu", "Trạng thái": "CÓ", "Giá trị": "SK-01", "Nguồn": "HÌNH", "Tờ · Chi tiết": "A-503"}]})
+    W("ISSUES.tincay.json", {"rows": [{"ID": "D01", "Cụm đọc": "S!5", "Nội dung": "lệch ở S!5"}]})
+    W("_gemini_so/S!5.json", {"so": [600]})
+    W("_gemini_so/S!9.json", {"so": [900]})
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        td_mod.chuyen_dot_boq(p, cu, moi, thu=True)
+        assert R("_docsau.json")["cum"]["S!5"]["khoa"] == ["S!5", "S!6", "S!7"], "--thu không được ghi"
+        td_mod.chuyen_dot_boq(p, cu, moi)
+    assert "S!5 → S!5" in out.getvalue(), out.getvalue()[-500:]
+    ds = R("_docsau.json")["cum"]
+    assert ds == {"S!5": {"khoa": ["S!5", "S!6"]}, "S!8": {"khoa": ["S!8"]}}, ds
+    qs = R("QUAN_SAT.docsau-1.json")["rows"]
+    assert qs[0]["Cụm đọc"] == "S!5" and qs[1]["_chung"]["Cụm đọc"] == "S!8" and "đã xóa" in qs[2]["Cụm đọc"], qs
+    iss = R("ISSUES.tincay.json")["rows"][0]
+    assert iss["Cụm đọc"] == "S!5" and "S!5" in iss["Nội dung"], iss
+    sc = {r["Khóa"]: r for r in R("SCOPE.docsau-1.json")["rows"]}
+    assert sc == {"S!5": {"Khóa": "S!5", "Mã hoàn thiện": "WD-09", "Kích thước BV": "600x400"}}, sc  # ô riêng của dòng còn lại thắng; Trạng thái dòng xóa không theo
+    assert {r["Khóa"]: r["Cụm đọc"] for r in R("SCOPE.docsau-tool.json")["rows"]} == {"S!5": "S!5", "S!6": "S!5", "S!8": "S!8"}
+    assert sorted(os.listdir(os.path.join(tmp, "_gemini_so"))) == ["S!5.json", "S!8.json"]
+    W("SCOPE.boq-tool.json", {"rows": moi})
+    res, _ = td_mod.merge(p)
+    assert res["SCOPE"]["S!6"].get("Kích thước BV") == "600x400", res["SCOPE"]["S!6"]
+    e, x = docsau.kiem(p, res, ["tincay"])
+    assert any("không còn trong _docsau.json" in t and "dòng 11" in t for t in x), x  # cụm S!11 mất hết dòng: báo ngay, không chờ docsau
+    assert not any("'S!5'" in t or "'S!8'" in t for t in x), x
+
+
+@kiem(7, "mau")
+def gd7_check_tin_cay_lech_trong_cum(tmp):
+    """01/12: check báo XEM khi các dòng cùng cụm có Độ tin cậy khác nhau (7e phải ghi cho mọi Khóa)."""
+    td_mod, docsau, _, _ = _nap_tool()
+
+    class FP:
+        d, cfg = tmp, {}
+        def f(self, n):
+            return os.path.join(tmp, n)
+    p = FP()
+    ghi(os.path.join(tmp, "_docsau.json"), {"phien_ban": 3, "cum": {"S!5": {"khoa": ["S!5", "S!6"]}}})
+    ghi(os.path.join(tmp, "SCOPE.boq-tool.json"), {"rows": [{"Khóa": "S!5", "Sheet": "S"}, {"Khóa": "S!6", "Sheet": "S"}]})
+    ghi(os.path.join(tmp, "SCOPE.tincay-tool.json"), {"rows": [{"Khóa": "S!5", "Độ tin cậy": "CAO"}, {"Khóa": "S!6", "Độ tin cậy": "CAO"}]})
+    _, x = docsau.kiem(p, td_mod.merge(p)[0], ["tincay"])
+    assert not any("Độ tin cậy khác nhau" in t for t in x), x
+    ghi(os.path.join(tmp, "SCOPE.tincay.json"), {"rows": [{"Khóa": "S!6", "Độ tin cậy": "THAP"}]})
+    _, x = docsau.kiem(p, td_mod.merge(p)[0], ["tincay"])
+    assert any("Độ tin cậy khác nhau" in t and "S!5" in t for t in x), x
+
+
+@kiem(9, "mau")
+def gd9_kiem_boq_file_rieng_va_ghi_tam(tmp):
+    """01/12: kiem_boq ghi VIEC_MO.kiemboq-tool.json (không trùng nhóm 2 bước 7); tên cũ chỉ xóa khi toàn dòng kiem_boq;
+    kiem_boq và code_id.ghi_nho_local ghi tạm rồi thay."""
+    import contextlib
+    import io
+    td_mod, _, kiem_boq, code_id = _nap_tool()
+    assert td_mod.file_buoc(kiem_boq.FILE_VIEC_MO) == ("VIEC_MO", "kiemboq-tool", "kiemboq-tool", 0)
+    cu = os.path.join(tmp, kiem_boq.FILE_VIEC_MO_CU)
+    with contextlib.redirect_stdout(io.StringIO()):
+        ghi(cu, {"rows": [{"Liên quan": "K1", "Nội dung": kiem_boq.DAU_KIEM + " thấy 2 chỗ"}]})
+        assert kiem_boq.bo_file_cu(tmp) and not os.path.exists(cu)
+        ghi(cu, {"rows": [{"Liên quan": "TCQ 12", "Nội dung": "câu nhóm 2 của LLM"}]})
+        assert not kiem_boq.bo_file_cu(tmp) and os.path.exists(cu)
+    os.remove(cu)
+    kiem_boq.ghi_json(os.path.join(tmp, "a.json"), {"rows": []})
+    os.environ["TD_CODE_ID_DIR"] = tmp
+    goc_tm, goc_doc = code_id.thu_muc, code_id._doc
+    code_id.thu_muc = lambda: tmp
+    code_id._doc = lambda fn: json.load(open(os.path.join(tmp, fn), encoding="utf-8")) if os.path.exists(os.path.join(tmp, fn)) else None
+    try:
+        assert code_id.ghi_nho_local({"Mô tả BOQ": "Tu ao go soi", "Nhóm": "N", "Mục phụ": "A"}, "FU.WA", "MAU")
+    finally:
+        code_id.thu_muc, code_id._doc = goc_tm, goc_doc
+    assert sorted(os.listdir(tmp)) == ["a.json", "nho_local.json"], os.listdir(tmp)
+
+
 def main():
     args = set(sys.argv[1:])
     if args - {"--mau", "--sofitel"}:

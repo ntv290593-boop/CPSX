@@ -178,8 +178,10 @@ def ghi_nho_local(r, ma, du_an):
     else:
         ds.append(dict(khoa, ma=ma, du_an=du_an))
     os.makedirs(thu_muc(), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
+    tmp = path + ".tmp"  # ghi tạm rồi thay: lỗi giữa chừng không làm hỏng bộ nhớ
+    with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(d, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
     return True
 
 

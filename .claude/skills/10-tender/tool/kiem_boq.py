@@ -8,7 +8,7 @@
  K5 Mã đồ rời trong lịch FF&E (họ được tick) mà BOQ không có dòng (sót).
  K6 Đếm lại số lượng đồ rời và cửa từ tag gốc, so với cột Số lượng.
  K7 Kích thước đồ rời so lại với chữ spec.
-Ghi _data\\_kiem_boq.json + VIEC_MO.doichieu-2.json. Lập lại BOQ thì chạy lại.
+Ghi _data\\_kiem_boq.json + VIEC_MO.kiemboq-tool.json (tên cũ VIEC_MO.doichieu-2.json tự bỏ nếu chỉ chứa dòng kiem_boq). Lập lại BOQ thì chạy lại.
   py -I kiem_boq.py <GOC>
 """
 import collections
@@ -22,6 +22,39 @@ import pymupdf as fitz
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # chạy với py -I
 from lap_boq import Du, ma_cua, ma_tag, so_to, kich_thuoc_do_roi
+
+FILE_VIEC_MO = "VIEC_MO.kiemboq-tool.json"  # file tool riêng, không trùng nhóm LLM bước 7 (VIEC_MO.doichieu-<n>.json)
+FILE_VIEC_MO_CU = "VIEC_MO.doichieu-2.json"
+DAU_KIEM = "Kiểm máy (kiem_boq.py)"
+
+
+def bo_file_cu(d):
+    """Tên cũ VIEC_MO.doichieu-2.json trùng nhóm 2 bước 7: chỉ xóa khi mọi dòng do kiem_boq ghi. -> True nếu đã xóa."""
+    cu = os.path.join(d, FILE_VIEC_MO_CU)
+    if not os.path.exists(cu):
+        return False
+    try:
+        cu_rows = json.load(open(cu, encoding="utf-8")).get("rows")
+    except (ValueError, OSError, AttributeError):
+        cu_rows = None
+    if isinstance(cu_rows, list) and all(isinstance(r, dict) and s_(r.get("Nội dung")).startswith(DAU_KIEM) for r in cu_rows):
+        os.remove(cu)
+        print(f"Đã bỏ {FILE_VIEC_MO_CU} (tên cũ của kiem_boq) -> {FILE_VIEC_MO}")
+        return True
+    print(f"XEM: {FILE_VIEC_MO_CU} có dòng không do kiem_boq ghi (nhóm 2 bước 7?) — giữ nguyên, xóa tay dòng kiem_boq cũ nếu còn")
+    return False
+
+
+def s_(v):
+    return "" if v is None else str(v)
+
+
+def ghi_json(path, obj):
+    """Ghi file tạm rồi thay: lỗi giữa chừng không để lại JSON hỏng."""
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False, indent=0)
+    os.replace(tmp, path)
 
 
 def main(goc):
@@ -118,7 +151,7 @@ def main(goc):
             kts = [kich_thuoc_do_roi(v.get("dimensions"), v.get("item desc")) for v in cac]
             if kts and any(q[0] for q in kts) and not any(q[0] == dai and q[1] == rong for q in kts):
                 loi["K7 Kích thước đồ rời khác spec"].append(f"{k} {r['ma']}: BOQ {dai}x{rong}, spec {kts[0][0]}x{kts[0][1]}")
-    json.dump({"loi": loi, "thieu_kich_thuoc": thieu, "so_dong": len(canh)}, open(os.path.join(du.d, "_kiem_boq.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    ghi_json(os.path.join(du.d, "_kiem_boq.json"), {"loi": loi, "thieu_kich_thuoc": thieu, "so_dong": len(canh)})
     print(f"Kiểm {len(canh)} dòng. Thiếu kích thước theo công tác: {dict(thieu)}")
     for k in sorted(loi):
         print(f"{k}: {len(loi[k])}")
@@ -126,8 +159,9 @@ def main(goc):
             print("   ", x)
     if not loi:
         print("Không có lỗi nội dung ở các phép kiểm trên.")
-    rows = [{"Bước": "doichieu", "Liên quan": k, "Nội dung": f"Kiểm máy (kiem_boq.py) thấy {len(v)} chỗ, ví dụ: " + "; ".join(v[:5]), "Cần ai trả lời": "Nội bộ"} for k, v in sorted(loi.items())]
-    json.dump({"rows": rows}, open(os.path.join(du.d, "VIEC_MO.doichieu-2.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    rows = [{"Bước": "doichieu", "Liên quan": k, "Nội dung": f"{DAU_KIEM} thấy {len(v)} chỗ, ví dụ: " + "; ".join(v[:5]), "Cần ai trả lời": "Nội bộ"} for k, v in sorted(loi.items())]
+    ghi_json(os.path.join(du.d, FILE_VIEC_MO), {"rows": rows})
+    bo_file_cu(du.d)
 
 
 if __name__ == "__main__":
