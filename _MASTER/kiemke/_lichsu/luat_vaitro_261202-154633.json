@@ -1,0 +1,236 @@
+{
+ "_ghi_chu": "Luật vai trò file DÙNG CHUNG mọi dự án (skill 10-tender, bước 1 kiemke; plan DOCS\\PLAN_KIEMKE-LOC-NHIEU-LOP_2026-12-01.md mục 1). Chỉ ghi bằng lệnh `td.py kiemke <GOC> --duyet-luat-chung / --sua-luat / --bo-luat / --ha-luat` ở máy người quản lý (bản cũ lưu _lichsu\\). Không có token riêng dự án (mã dự án, tên tư vấn, mã khối/tầng, thư mục đợt). dk = AND điều kiện; regex so không phân biệt hoa thường (muốn phân biệt viết (?-i:...)); khong: true = phủ định; uu_tien lớn thắng; co = cờ ghi vào Cờ vai trò khi trúng.",
+ "luat": [
+  {
+   "id": "chung-mail",
+   "ten": "Mail .msg",
+   "vai_tro": "Mail",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "loai",
+     "rx": "^msg$"
+    }
+   ],
+   "uu_tien": 90,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chuyển từ td.py vai_tro_doan (đã có trước plan)",
+   "tu_du_an": "(code cũ)"
+  },
+  {
+   "id": "chung-pvcv",
+   "ten": "PVCV trong tên file",
+   "vai_tro": "Scope",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "ten_file",
+     "rx": "(?<![a-z0-9])pvcv(?![a-z0-9])"
+    },
+    {
+     "dac_trung": "loai",
+     "rx": "^(xlsx|xlsm|xls|pdf|doc|docx)$"
+    }
+   ],
+   "uu_tien": 80,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chuyển từ td.py vai_tro_doan (đã có trước plan)",
+   "tu_du_an": "(code cũ)"
+  },
+  {
+   "id": "chung-tcq",
+   "ten": "File TCQ / tender queries",
+   "vai_tro": "Làm rõ",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "ten_file",
+     "rx": "tender quer|\\btcq"
+    },
+    {
+     "dac_trung": "loai",
+     "rx": "^(xlsx|pdf)$"
+    }
+   ],
+   "uu_tien": 70,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chuyển từ td.py vai_tro_doan (đã có trước plan)",
+   "tu_du_an": "(code cũ)"
+  },
+  {
+   "id": "chung-as-built",
+   "ten": "As-built",
+   "vai_tro": "Tham khảo",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "duong_dan_day_du",
+     "rx": "as-?built"
+    }
+   ],
+   "uu_tien": 60,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chuyển từ td.py vai_tro_doan (đã có trước plan)",
+   "tu_du_an": "(code cũ)"
+  },
+  {
+   "id": "chung-mep-lighting",
+   "ten": "Gói MEP / lighting",
+   "vai_tro": "Ngoài scope",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "duong_dan_day_du",
+     "rx": "(^|/)(mep|lighting)\\.zip|/(elek|elv|fire|hvac|plum)/"
+    }
+   ],
+   "uu_tien": 55,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chuyển từ td.py vai_tro_doan (đã có trước plan)",
+   "tu_du_an": "(code cũ)"
+  },
+  {
+   "id": "chung-tien-do-noi-quy",
+   "ten": "Tiến độ, nội quy, logistic, annex",
+   "vai_tro": "Tham khảo",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "duong_dan_day_du",
+     "rx": "project schedule|rules and regulations|logistic|annex"
+    }
+   ],
+   "uu_tien": 50,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chuyển từ td.py vai_tro_doan (đã có trước plan)",
+   "tu_du_an": "(code cũ)"
+  },
+  {
+   "id": "chung-ban-cu-trung-dwg",
+   "ten": "Bản cũ/Trùng ← ^dwg$ & dwg_co_pdf",
+   "vai_tro": "Bản cũ/Trùng",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "loai",
+     "rx": "^dwg$"
+    },
+    {
+     "dac_trung": "dwg_co_pdf"
+    }
+   ],
+   "uu_tien": 45,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chat",
+   "tu_du_an": "BLANCA"
+  },
+  {
+   "id": "chung-ngoai-scope-specimen-m-u-h-p-ng",
+   "ten": "Ngoài scope ← specimen|m[aẫ]u h[oợ]p đ[oồ]ng",
+   "vai_tro": "Ngoài scope",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "ten_file",
+     "rx": "specimen|m[aẫ]u h[oợ]p đ[oồ]ng"
+    }
+   ],
+   "uu_tien": 52,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chat",
+   "tu_du_an": "SSP"
+  },
+  {
+   "id": "chung-chinh-drawing-register-list",
+   "ten": "Chính ← drawing[ _-]*(register|list) & ^pdf$",
+   "vai_tro": "Chính",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "ten_file",
+     "rx": "drawing[ _-]*(register|list)"
+    },
+    {
+     "dac_trung": "loai",
+     "rx": "^pdf$"
+    }
+   ],
+   "uu_tien": 50,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chat",
+   "tu_du_an": "SSP",
+   "co": "XEM"
+  },
+  {
+   "id": "chung-chinh-approved",
+   "ten": "Chính ← approved & co_so_bv",
+   "vai_tro": "Chính",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "duong_dan_day_du",
+     "rx": "approved"
+    },
+    {
+     "dac_trung": "co_so_bv"
+    }
+   ],
+   "uu_tien": 40,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chat",
+   "tu_du_an": "GBIA_VVIP"
+  },
+  {
+   "id": "chung-tham-khao-material-status-approval-mar",
+   "ten": "Tham khảo ← material[ _-]*(status|approval)|(?-i:\\bMAR\\b)",
+   "vai_tro": "Tham khảo",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "ten_file",
+     "rx": "material[ _-]*(status|approval)|(?-i:\\bMAR\\b)"
+    }
+   ],
+   "uu_tien": 50,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chat",
+   "tu_du_an": "GBIA_VVIP",
+   "co": "XEM"
+  },
+  {
+   "id": "chung-scope-pvcv-ph-m-vi-c-ng-vi-c",
+   "ten": "Scope ← (?<![a-z0-9])pvcv(?![a-z0-9])|ph[aạ]m vi c[oô]ng vi[eệ]c",
+   "vai_tro": "Scope",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "ten_file",
+     "rx": "(?<![a-z0-9])pvcv(?![a-z0-9])|ph[aạ]m vi c[oô]ng vi[eệ]c"
+    },
+    {
+     "dac_trung": "loai",
+     "rx": "^(xlsx|xlsm|xls|pdf|doc|docx)$"
+    }
+   ],
+   "uu_tien": 80,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chat",
+   "tu_du_an": "CTX",
+   "co": "XEM",
+   "ngay_sua": "2026-12-02",
+   "ghi_chu_sua": "thêm điều kiện loại file như luật chung-pvcv cũ: ảnh/file khác có PVCV trong tên không phải Scope (kiemthu gd1_nhan_file_pvcv_la_scope)"
+  }
+ ]
+}

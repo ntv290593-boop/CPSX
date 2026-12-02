@@ -336,7 +336,7 @@ def gd1_nhan_file_pvcv_la_scope(tmp):
     goc = dung_mau(tmp)
     inp = os.path.join(goc, "hoso")
     la_scope = ["DA_PVCV BOHO.xlsx", "pvcv chung.pdf", "HSMT/261007-PVCV.xls", "PVCV as-built.pdf", "TCQ PVCV.xlsx", "PVCV.docx"]
-    khong = {"SPVCV2.xlsx": None, "THU_MUC_PVCV/ban_ve.pdf": None, "mail PVCV.msg": "Mail", "PVCV anh.png": None}
+    khong = {"SPVCV2.xlsx": None, "THU_MUC_PVCV/ban_ve.pdf": None, "mail PVCV.msg": "Mail", "PVCV anh.png": "không Scope"}
     for rel in la_scope + list(khong):
         tao_file(inp, rel)
     with zipfile.ZipFile(os.path.join(inp, "bo.zip"), "w") as z:
@@ -350,6 +350,9 @@ def gd1_nhan_file_pvcv_la_scope(tmp):
     for rel in la_scope:
         assert vt.get(rel) == "Scope", f"{rel}: {vt.get(rel)!r}"
     for rel, cho in khong.items():
+        if cho == "không Scope":  # ảnh: luật ảnh chung (duyệt 02/12) gán Tham khảo; điều cần giữ là PVCV trong tên ảnh không thành Scope
+            assert vt.get(rel) != "Scope", f"{rel}: {vt.get(rel)!r}"
+            continue
         assert vt.get(rel) == cho, f"{rel}: {vt.get(rel)!r}, cần {cho!r}"
     zvt = {r["Trong zip"]: r.get("Vai trò") for r in rows if r.get("Trong zip")}
     assert zvt == {"con/PVCV trong zip.xlsx": "Scope", "con/khac.xlsx": None}, zvt
@@ -3805,6 +3808,15 @@ def kl2_moc_cau_hinh_trung_noi_dung(tmp):
     assert may["F1"]["Vai trò"] == may["F2"]["Vai trò"] == "Bản cũ/Trùng", may
 
 
+def _kho_tam(kho):
+    """Kho chung tạm cho phép kiểm CLI: từ vựng thật + CHỈ 6 luật chuyển từ code cũ (kết quả không đổi khi kho thật lớn lên)."""
+    shutil.copytree(os.path.join(ROOT, "_MASTER", "kiemke"), kho, ignore=shutil.ignore_patterns("_lichsu", "_thongke_gop.json"))
+    f = os.path.join(kho, "luat_vaitro.json")
+    d = json.load(open(f, encoding="utf-8"))
+    d["luat"] = [l for l in d["luat"] if l.get("tu_du_an") == "(code cũ)"]
+    ghi(f, d)
+
+
 @kiem("KL3", "mau")
 def kl3_bo_may_ap_luat(tmp):
     """P3 (plan mục 1): luật là dữ liệu; dk AND, khong = phủ định, re.I (muốn phân biệt hoa thường: (?-i:)), uu_tien lớn thắng, cờ của luật;
@@ -3886,7 +3898,7 @@ def kl3_lenh_de_xuat_duyet_va_dem(tmp):
     """P3 mục 1b qua CLI: luật riêng > cấu trúc; 'Luật chưa duyệt' tới khi --da-xem-luat; --de-xuat-luat → --luat-cho-duyet →
     --duyet-luat-chung ghi kho (bản cũ vào _lichsu), --bo-luat không đề xuất lại; số sai báo lỗi; bộ đếm trung/bi_sua ở _data dự án."""
     kho = os.path.join(tmp, "kho")
-    shutil.copytree(os.path.join(ROOT, "_MASTER", "kiemke"), kho, ignore=shutil.ignore_patterns("_lichsu", "_thongke_gop.json"))
+    _kho_tam(kho)
     os.environ["TD_KIEMKE_DIR"] = kho
     goc = os.path.join(tmp, "DA")
     inp = os.path.join(goc, "hoso")
@@ -3991,7 +4003,7 @@ def kl3_lenh_sua_va_ha_luat(tmp):
     """Audit P3 vòng 1: --sua-luat N "<rx>" ghi luật với regex mới (không văng lỗi); thiếu/hỏng regex → LỖI không ghi;
     --ha-luat N gắn cờ XEM cho luật kho bị sửa ngược nhiều; chỉ file luật chung THẮNG mới vào bộ đếm (L3 đè thì không đếm)."""
     kho = os.path.join(tmp, "kho")
-    shutil.copytree(os.path.join(ROOT, "_MASTER", "kiemke"), kho, ignore=shutil.ignore_patterns("_lichsu", "_thongke_gop.json"))
+    _kho_tam(kho)
     os.environ["TD_KIEMKE_DIR"] = kho
     goc = os.path.join(tmp, "DA")
     inp = os.path.join(goc, "hoso")
@@ -4039,7 +4051,7 @@ def kl3_audit_vong2(tmp):
     assert any(l["nguon"] == "từ vựng" and "specimen" in l["dk"][0]["rx"] for l in ds), ds
     assert any(l["nguon"] == "dòng ID cùng thư mục" and l["so_file"] == 4 for l in ds), ds  # 2 file 'khac' gom thư mục
     kho = os.path.join(tmp, "kho")
-    shutil.copytree(os.path.join(ROOT, "_MASTER", "kiemke"), kho, ignore=shutil.ignore_patterns("_lichsu", "_thongke_gop.json"))
+    _kho_tam(kho)
     os.environ["TD_KIEMKE_DIR"] = kho
     p = _PT(tmp)
     ghi(p.f("_luat_de_xuat.json"), {"luat": [

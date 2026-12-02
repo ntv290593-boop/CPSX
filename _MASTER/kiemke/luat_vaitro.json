@@ -231,6 +231,23 @@
    "co": "XEM",
    "ngay_sua": "2026-12-02",
    "ghi_chu_sua": "thêm điều kiện loại file như luật chung-pvcv cũ: ảnh/file khác có PVCV trong tên không phải Scope (kiemthu gd1_nhan_file_pvcv_la_scope)"
+  },
+  {
+   "id": "chung-tham-khao-jpe-g-png-heic-gif-bmp-tiff",
+   "ten": "Tham khảo ← ^(jpe?g|png|heic|gif|bmp|tiff?)$",
+   "vai_tro": "Tham khảo",
+   "pham_vi": "chung",
+   "dk": [
+    {
+     "dac_trung": "loai",
+     "rx": "^(jpe?g|png|heic|gif|bmp|tiff?)$"
+    }
+   ],
+   "uu_tien": 40,
+   "trang_thai": "duyet",
+   "ngay_duyet": "2026-12-02",
+   "duyet_qua": "chat",
+   "tu_du_an": "BLANCA"
   }
  ]
 }
