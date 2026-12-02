@@ -26,7 +26,7 @@ Mọi thứ phát sinh ở một dự án phải quy về **chuẩn chung**. Ch�
 
 **Máy tự xếp luật đề xuất vào CHUNG hay RIÊNG** (MÁY):
 - **RIÊNG** khi regex có: tên `du_an` trong `_cauhinh`; tên thư mục đợt (dạng `dot_of` `^\d+\.\d{6}` hoặc `^\d{6}_`); đường dẫn neo `^` vào thư mục cụ thể; chữ số ≥ 3 ký tự; ngày.
-- **Từ vựng chung** = `_MASTER\kiemke\tu_vung.json` (khởi tạo từ regex của `vai_tro_doan` + bảng vai trò `buoc\1-kiemke.md`; chỉ lớn lên khi người quản lý duyệt luật). Token có trong đó → ứng viên CHUNG.
+- **Từ vựng chung** = `_MASTER\kiemke\tu_vung.json` (khởi tạo từ regex của `vai_tro_doan` + bảng vai trò `buoc\1-kiemke.md` + các dạng chung ghi sẵn trong plan này: ví dụ mục 1, luật 4b, cột "Dạng chung đề xuất" của 4c; chỉ lớn lên khi người quản lý duyệt luật; từ vựng chỉ dựng luật ĐỀ XUẤT, không tự áp). Token có trong đó → ứng viên CHUNG.
 - Token không thuộc 2 nhóm trên: có trong tên file ≥ 2 dự án của bộ mẫu `kiemke_mau` → ứng viên CHUNG; còn lại **mặc định RIÊNG** (an toàn: luật riêng sai chỉ hỏng 1 dự án). Vd `Định hướng BOQ`, `Ke hoach tinh khoi luong` chỉ có ở TCX → RIÊNG.
 - Ứng viên CHUNG chờ người quản lý duyệt. Có thể đề xuất bản tổng quát hóa (vd `batch 1` → `batch \d+`).
 - Mỗi dự án đếm `trung` / `bi_sua` của luật CHUNG vào `_data\_luat_thongke.json` (không ghi `_MASTER`). Người quản lý gộp: `bi_sua` ≥ 2 và > 30% `trung` → `--luat-cho-duyet` đề xuất hạ xuống chỉ XEM; người quản lý quyết.
@@ -228,3 +228,7 @@ Sơ đồ vẽ đúng code **hiện tại** (chưa có L0–L6). Kiểm từng �
 | Regex `rev[-_. ]*\w+` ăn `_review`/`_revised` | **Đúng**, chạy thử: cũ `x_review→x`, `x_revised→x`; mới `rev(?:[-_. ]+\w+\|\d+)` giữ nguyên 2 tên này, vẫn bắt `Rev-05`, `REV.00`, `rev01`, `rev_final`. Nhóm 8/9 SOFITEL không đổi (chỉ dùng `-updated`) | 4b |
 | Luật thiếu trường `id` | **Đúng** | mục 1 |
 | `(gốc)` quy đổi ở đâu; dòng `dot_of` | **Đúng**: `dot_of` = `td.py:241-248`, `(gốc)` trả 0 ở `:244`; còn dùng ở `:661`, `:717`, `:1413`, `:1446` → chỉ quy đổi trong L3 | mục 2 L3 |
+
+## 12. Thay đổi plan đã duyệt
+- 02/12/2026: mục 1 thêm nguồn khởi tạo từ vựng chung = các dạng chung ghi sẵn trong plan (user chốt trong chat), vì 4c đòi máy xếp CHUNG cho `drawing register`, `material status`, `approved` mà 2 nguồn cũ không có các từ này.
+- 02/12/2026 (quyết định cổng 4d, user chốt trong chat): giữ 2 luật chung cũ `chung-tcq` (sai F0607) và `chung-tien-do-noi-quy` (sai F1050) không hạ XEM, 2 file để L5; không duyệt luật ảnh → cổng Blanca ≥ 95% không đạt theo lựa chọn user (máy tự gán 526/773 = 68%).

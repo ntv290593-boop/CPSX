@@ -29,6 +29,12 @@ LENH = """Lệnh:
                                 --mau: mẫu dự án trong form\\MAU_DU_AN.json (mặc định cdt_item); mẫu quyết định --boq, --tcq có bắt buộc không
   kiemke <GOC> [--dot-moi]      FILE_INDEX.kiemke-tool.json (liệt kê cả zip, ID giữ nguyên khi chạy lại; bỏ thư mục trong bo_thu_muc);
                                 _thaydoi.json cộng dồn các lần kiemke cùng đợt (từng lần lưu _dot\\kiemke_<giờ>.json); --dot-moi: bắt đầu đợt mới
+                                vai trò máy theo lớp: _cauhinh > luật riêng (_data\\luat_vaitro.local.json) > cấu trúc bộ hồ sơ > luật chung
+                                (_MASTER\\kiemke\\luat_vaitro.json) > trang 1; --da-xem-luat: user đã xem luật chung, tắt cờ 'Luật chưa duyệt'
+  kiemke <GOC> --de-xuat-luat   dòng LLM/user máy chưa ra → luật đề xuất, tự xếp CHUNG/RIÊNG → _data\\_luat_de_xuat.json
+  kiemke <GOC> --luat-cho-duyet [--ca-rieng]   bảng đánh số cho người quản lý duyệt trong chat (+ luật kho bị sửa ngược nhiều)
+  kiemke <GOC> --duyet-luat-chung 1,3 [--co-xem] | --sua-luat 2 "<rx>" | --bo-luat 4 | --ha-luat 5
+                                CHỈ máy người quản lý, CHỈ khi người quản lý nói rõ số: ghi _MASTER\\kiemke\\luat_vaitro.json (bản cũ → _lichsu\\)
   boq <GOC> [--thu]             SCOPE.boq-tool.json + _boq_map.json; chạy lại khi BOQ ra bản mới: khớp dòng cũ ↔ mới theo nội dung,
                                 đổi khóa '<sheet>!<hàng>' trong mọi file _data (bản gốc -> _data\\_dot\\boq_<giờ>\\); --thu: chỉ xem
   phanloai <GOC> [--duyet-luat] SCOPE.phanloai-tool.json: Mã cấp 3 từng dòng (User > Luật > Nhớ > LLM); chạy lại sau khi có _phanloai_llm.json
@@ -604,22 +610,7 @@ def cmd_init(goc, args):
 
 
 # ---------------------------------------------------------------- kiemke
-def vai_tro_doan(rel, inner, ext):
-    t = (rel + "/" + (inner or "")).lower()
-    name = os.path.basename(inner or rel).lower()
-    if ext == ".msg":
-        return "Mail"
-    if ext in DUOI_SCOPE and re.search(r"(?<![a-z0-9])pvcv(?![a-z0-9])", name):
-        return "Scope"  # file phân chia phạm vi công việc (CĐT hoặc tender lập), nhận theo tên file
-    if ("tender quer" in name or re.search(r"\btcq", name)) and ext in (".xlsx", ".pdf"):
-        return "Làm rõ"
-    if re.search(r"as-?built", t):
-        return "Tham khảo"
-    if re.search(r"(^|/)(mep|lighting)\.zip|/(elek|elv|fire|hvac|plum)/", t):
-        return "Ngoài scope"
-    if re.search(r"project schedule|rules and regulations|logistic|annex", t):
-        return "Tham khảo"
-    return None
+# (vai_tro_doan cũ đã chuyển thành luật dữ liệu: _MASTER\kiemke\luat_vaitro.json, plan kiemke lọc nhiều lớp P3)
 
 
 # ---------------------------------------------------------------- kiemke: vai trò file nhiều lớp (plan DOCS\PLAN_KIEMKE-LOC-NHIEU-LOP_2026-12-01.md)
@@ -836,23 +827,420 @@ def dwg_co_pdf(rows):
     return out
 
 
-def l2_doan(rows):
-    """L2 chung (tạm, tới P3 chuyển sang _MASTER\\kiemke\\luat_vaitro.json): regex của vai_tro_doan."""
+# ---------------------------------------------------------------- luật vai trò CHUNG / RIÊNG (plan mục 1, 1b; P3)
+DAC_TRUNG_TRANG1 = ("tieu_de_trang1", "chu_trang1", "lop_trang1", "cot_xlsx")  # chỉ có ở L4 (P4)
+DAC_TRUNG = ("ten_file", "duong_dan", "trong_zip", "duong_dan_day_du", "thu_muc", "loai", "so_bv", "dot",
+             "co_so_bv", "dwg_co_pdf", "co_pdf_cung_ten") + DAC_TRUNG_TRANG1
+COT_DAC_TRUNG = {"Đường dẫn": "duong_dan", "Trong zip": "trong_zip", "Loại": "loai", "Số BV": "so_bv", "Đợt": "dot"}  # cột _loc → đặc trưng
+VT_DS = tuple(FORM["sheet"]["FILE_INDEX"]["cot"]["Vai trò"]["ds"])
+
+
+def thu_muc_kiemke():
+    """_MASTER\\kiemke (luật chung, từ vựng, bộ đếm gộp). TD_KIEMKE_DIR chỉ dành cho kiểm thử, để không ghi vào _MASTER thật."""
+    return os.environ.get("TD_KIEMKE_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "..", "_MASTER", "kiemke"))
+
+
+def kiem_luat(luat, nguon):
+    """-> lỗi (chuỗi) hoặc None. Luật hỏng bị bỏ khi áp, báo XEM."""
+    if not isinstance(luat, dict) or not s(luat.get("id")):
+        return f"{nguon}: luật thiếu id"
+    if luat.get("vai_tro") not in VT_DS:
+        return f"{nguon} {luat['id']}: vai_tro {luat.get('vai_tro')!r} không có trong danh sách Vai trò"
+    dk = luat.get("dk")
+    if not isinstance(dk, list) or not dk:
+        return f"{nguon} {luat['id']}: thiếu dk"
+    for d in dk:
+        if not isinstance(d, dict) or d.get("dac_trung") not in DAC_TRUNG:
+            return f"{nguon} {luat['id']}: đặc trưng lạ {d!r}"
+        if "rx" in d:
+            try:
+                re.compile(d["rx"], re.I)
+            except re.error as e:
+                return f"{nguon} {luat['id']}: regex hỏng {d['rx']!r} ({e})"
+    return None
+
+
+def nap_luat(p=None):
+    """-> (luật chung đã duyệt, luật riêng của dự án, lỗi). Chung: _MASTER\\kiemke\\luat_vaitro.json; riêng: _data\\luat_vaitro.local.json."""
+    loi, chung, rieng = [], [], []
+    f = os.path.join(thu_muc_kiemke(), "luat_vaitro.json")
+    for path, ds, nguon in ((f, chung, "luat_vaitro.json"), (p.f("luat_vaitro.local.json") if p else None, rieng, "luat_vaitro.local.json")):
+        if not path or not os.path.exists(path):
+            continue
+        try:
+            data = jload(path) or {}
+        except ValueError as e:
+            loi.append(f"{nguon}: JSON hỏng ({e})")
+            continue
+        for l in data.get("luat", []):
+            e = kiem_luat(l, nguon)
+            if e:
+                loi.append(e)
+            elif nguon.endswith("local.json") or l.get("trang_thai") == "duyet":
+                ds.append(l)
+    return chung, rieng, loi
+
+
+def tinh_dac_trung(rows, trang1=None):
+    """-> {fid: {đặc trưng: giá trị}}. Đặc trưng cấu trúc là hàm tổng quát; trang1 = {fid: {tieu_de_trang1, …}} (P4)."""
+    dwg = dwg_co_pdf(rows)
+    pdf = [r for r in rows if s(r.get("Loại")) == "pdf"]
+    ten_pdf = {os.path.splitext(os.path.basename(s(r.get("Trong zip")) or r["Đường dẫn"]))[0].lower() for r in pdf}
+    bv_pdf = {s(r.get("Số BV")) for r in pdf if s(r.get("Số BV"))}
     out = {}
     for r in rows:
-        vt = vai_tro_doan(r["Đường dẫn"], s(r.get("Trong zip")), "." + s(r.get("Loại")))
-        if vt:
-            out[r["ID"]] = (vt, {})
+        rel, inner = s(r.get("Đường dẫn")), s(r.get("Trong zip"))
+        day_du = rel + ("/" + inner if inner else "")
+        ten = os.path.basename(inner or rel)
+        dt = {"ten_file": ten, "duong_dan": rel, "trong_zip": inner, "duong_dan_day_du": day_du, "thu_muc": os.path.dirname(day_du),
+              "loai": s(r.get("Loại")), "so_bv": s(r.get("Số BV")), "dot": s(r.get("Đợt")), "co_so_bv": bool(s(r.get("Số BV"))),
+              "dwg_co_pdf": r["ID"] in dwg,
+              "co_pdf_cung_ten": s(r.get("Loại")) != "pdf" and (os.path.splitext(ten)[0].lower() in ten_pdf or s(r.get("Số BV")) in bv_pdf - {""})}
+        dt.update((trang1 or {}).get(r["ID"], {}))
+        out[r["ID"]] = dt
     return out
 
 
-def gan_vai_tro_may(rows, ck, cfg, crc_dia=None):
+def khop_luat(luat, dt):
+    for d in luat["dk"]:
+        v = dt.get(d["dac_trung"])
+        ok = bool(re.search(d["rx"], v if isinstance(v, str) else "", re.I)) if "rx" in d else bool(v)
+        if ok == bool(d.get("khong")):
+            return False
+    return True
+
+
+def ap_luat(luat, dts, chi_trang1=False):
+    """-> {fid: (vai trò, {luat, co})}: luật trúng có uu_tien lớn nhất (bằng nhau: luật đứng trước).
+    chi_trang1: chỉ luật dùng đặc trưng trang 1 (L4); ngược lại bỏ các luật đó (L2)."""
+    ds = [l for l in luat if any(d["dac_trung"] in DAC_TRUNG_TRANG1 for d in l["dk"]) == chi_trang1]
+    out = {}
+    for fid, dt in dts.items():
+        best = None
+        for l in ds:
+            if (best is None or l.get("uu_tien", 50) > best.get("uu_tien", 50)) and khop_luat(l, dt):
+                best = l
+        if best:
+            out[fid] = (best["vai_tro"], {"luat": best["id"], "co": f"{best['co']}: luật {best['id']}" if best.get("co") else None})
+    return out
+
+
+
+ROOT_REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+KIEMKE_MAU = os.path.join(ROOT_REPO, "DOCS", "scan-toi-uu", "tender-test", "kiemke_mau")
+
+
+def nap_tu_vung():
+    return (jload(os.path.join(thu_muc_kiemke(), "tu_vung.json")) or {}).get("tu", [])
+
+
+def tu_theo_du_an():
+    """Từ trong tên file của bộ mẫu kiemke_mau -> {từ: {dự án}} (từ có ở ≥ 2 dự án = ứng viên CHUNG, plan mục 1)."""
+    out = defaultdict(set)
+    for f in glob.glob(os.path.join(KIEMKE_MAU, "*.json")):
+        for r in (jload(f) or {}).get("rows", []):
+            for t in re.findall(r"[0-9a-zà-ỹđ]+", unicodedata.normalize("NFC", os.path.basename(s(r.get("Trong zip")) or s(r.get("Đường dẫn")))).lower()):
+                out[t].add(os.path.basename(f)[:-5])
+    return out
+
+
+def chu_cua_rx(rx):
+    """Chữ thật trong 1 regex (bỏ lớp ký tự, \\d, ký hiệu): để tách từ khi xếp CHUNG/RIÊNG."""
+    t = re.sub(r"\[[^\]]*\]", " ", rx)
+    t = re.sub(r"\\[dDsSwWbB]", " ", t)
+    t = re.sub(r"\\(.)", r"\1", t)
+    t = re.sub(r"\(\?[-a-zA-Z:!=<]*|[\^$*+?(){}|]", " ", t)
+    return unicodedata.normalize("NFC", t).lower()
+
+
+def xep_pham_vi(luat, cfg, tu_vung, tu_da):
+    """MÁY xếp luật đề xuất vào chung / rieng (plan mục 1) -> (phạm vi, lý do). Luật dựng từ từ vựng chung = chung."""
+    if luat.get("nguon") == "từ vựng":
+        return "chung", "dạng chung của từ vựng"
+    du_an = [x.lower() for x in re.split(r"[\s_\-]+", s(cfg.get("du_an"))) if len(x) >= 3]
+    for d in luat["dk"]:
+        rx = d.get("rx", "")
+        chu = chu_cua_rx(rx)
+        if any(x in chu for x in du_an):
+            return "rieng", f"có tên dự án ({s(cfg.get('du_an'))})"
+        if re.search(r"\d+\\?\.\d{6}|(^|/|\^)\d{6}_", rx):
+            return "rieng", "có tên thư mục đợt"
+        if re.search(r"\d{3,}", chu):
+            return "rieng", "có số ≥ 3 chữ số / ngày"
+        tus = [t for t in re.findall(r"[0-9a-zà-ỹđ]+", chu) if len(t) >= 2 and not t.isdigit()]
+        if rx.startswith("^") and tus and not any(re.search(v["rx"], tus[0], re.I) for v in tu_vung):
+            return "rieng", f"neo ^ vào thư mục/tên cụ thể ({tus[0]})"
+        for t in tus:
+            if re.fullmatch(r"[a-z]{1,3}\d+[a-z]?", t):
+                return "rieng", f"có mã khối/tầng ({t})"
+            if not any(re.search(v["rx"], t, re.I) for v in tu_vung) and len(tu_da.get(t, ())) < 2:
+                return "rieng", f"từ '{t}' không thuộc từ vựng chung, chỉ có ở {len(tu_da.get(t, ()))} dự án mẫu"
+    return "chung", "mọi từ thuộc từ vựng chung hoặc có ở ≥ 2 dự án mẫu"
+
+
+def luat_tu_tu_vung(vt, chu, tu_vung):
+    """Từ vựng chung cùng vai trò có trong chữ (regex _loc / tên file) -> luật dạng chung, hoặc None."""
+    for v in tu_vung:
+        if v.get("vai_tro") == vt and v.get("rx_luat") and any(re.search(v["rx"], c, re.I) for c in chu):
+            l = {"vai_tro": vt, "dk": [{"dac_trung": v["dac_trung"], "rx": v["rx_luat"]}] + list(v.get("dk_them", [])),
+                 "uu_tien": v.get("uu_tien", 50), "nguon": "từ vựng"}
+            if v.get("co"):
+                l["co"] = v["co"]
+            return l
+    return None
+
+
+def de_xuat_luat(rows, cuoi, dong_llm, cfg, tu_vung=None, tu_da=None):
+    """--de-xuat-luat (MÁY): dòng LLM/user mà máy chưa ra đúng → luật đề xuất, tự xếp chung / rieng.
+    rows: FILE_INDEX tool (Vai trò = nháp máy); cuoi: {fid: vai trò cuối}; dong_llm: dòng FILE_INDEX của LLM/user có Vai trò.
+    -> danh sách luật đề xuất (chưa có id), mỗi luật kèm số file trúng / đúng / sai ở dự án này."""
+    tu_vung = nap_tu_vung() if tu_vung is None else tu_vung
+    tu_da = tu_theo_du_an() if tu_da is None else tu_da
+    by = {r["ID"]: r for r in rows}
+    may = {r["ID"]: s(r.get("Vai trò")) for r in rows}
+    dts = tinh_dac_trung(rows)
+    ung = []
+    don = defaultdict(list)  # (vai trò, loại) -> fid dòng ID
+    for x in dong_llm:
+        vt = s(x.get("Vai trò"))
+        if vt not in VT_DS:
+            continue
+        if "_loc" in x:
+            if not all(c in COT_DAC_TRUNG for c in x["_loc"]):
+                continue
+            ids = [f for f, r in by.items() if row_match(r, x["_loc"])]
+            if not any(may.get(f) != vt for f in ids):
+                continue
+            l = luat_tu_tu_vung(vt, [chu_cua_rx(rx) for rx in x["_loc"].values()], tu_vung) or \
+                {"vai_tro": vt, "dk": [{"dac_trung": COT_DAC_TRUNG[c], "rx": rx} for c, rx in x["_loc"].items()], "uu_tien": 50, "nguon": "_loc"}
+            ung.append(l)
+        elif s(x.get("ID")) in by and may.get(s(x["ID"])) != vt:
+            don[(vt, s(by[s(x["ID"])].get("Loại")))].append(s(x["ID"]))
+    for (vt, loai), ids in don.items():
+        l = luat_tu_tu_vung(vt, [loai], tu_vung)
+        if l:
+            ung.append(l)
+            continue
+        theo_tm = defaultdict(list)
+        for f in ids:  # tên file khớp từ vựng chung → luật dạng chung; còn lại gom theo thư mục (≥ 2 file) → luật thư mục
+            l = luat_tu_tu_vung(vt, [dts[f]["ten_file"], dts[f]["duong_dan_day_du"]], tu_vung)
+            if l:
+                ung.append(l)
+            else:
+                theo_tm[dts[f]["thu_muc"]].append(f)
+        for tm, fs in theo_tm.items():
+            if len(fs) >= 2 and tm:
+                ung.append({"vai_tro": vt, "dk": [{"dac_trung": "thu_muc", "rx": "^" + re.escape(tm) + "$"}, {"dac_trung": "loai", "rx": f"^{re.escape(loai)}$"}],
+                            "uu_tien": 50, "nguon": "dòng ID cùng thư mục"})
+    ra, da = [], set()
+    for l in ung:
+        k = (l["vai_tro"], json.dumps(l["dk"], ensure_ascii=False, sort_keys=True))
+        if k in da:
+            continue
+        da.add(k)
+        trung = [f for f, dt in dts.items() if khop_luat(l, dt)]
+        l["pham_vi"], l["ly_do"] = xep_pham_vi(l, cfg, tu_vung, tu_da)
+        l["tu_du_an"] = s(cfg.get("du_an"))
+        l["so_file"], l["dung"] = len(trung), sum(1 for f in trung if cuoi.get(f) == l["vai_tro"])
+        l["sai"] = [f for f in trung if cuoi.get(f) and cuoi.get(f) != l["vai_tro"]][:20]
+        l["sua_duoc"] = sum(1 for f in trung if cuoi.get(f) == l["vai_tro"] and may.get(f) != l["vai_tro"])
+        l["vi_du"] = [dts[f]["ten_file"] for f in trung[:3]]
+        if l["sua_duoc"]:
+            ra.append(l)
+    return ra
+
+
+
+def ghi_kho_luat(sua):
+    """Ghi _MASTER\\kiemke\\luat_vaitro.json qua hàm sua(data) (chỉ máy người quản lý); bản cũ lưu _lichsu\\ trước khi ghi."""
+    d = thu_muc_kiemke()
+    f = os.path.join(d, "luat_vaitro.json")
+    data = jload(f) or {"luat": []}
+    if os.path.exists(f):
+        os.makedirs(os.path.join(d, "_lichsu"), exist_ok=True)
+        shutil.copy2(f, os.path.join(d, "_lichsu", f"luat_vaitro_{datetime.datetime.now():%y%m%d-%H%M%S}.json"))
+    sua(data)
+    jdump(f, data)
+
+
+def bang_cho_duyet(p, ca_rieng=False):
+    """Danh sách đánh số cho người quản lý: luật đề xuất CHUNG (và RIÊNG nếu ca_rieng) + luật kho chung bị sửa ngược nhiều (bộ đếm gộp)."""
+    ds = []
+    for l in (jload(p.f("_luat_de_xuat.json")) or {}).get("luat", []):
+        if not l.get("bo") and not l.get("da_duyet") and (l["pham_vi"] == "chung" or ca_rieng):
+            ds.append({"loai": "de_xuat", **l})
+    gop = jload(os.path.join(thu_muc_kiemke(), "_thongke_gop.json")) or {}
+    kho = {l["id"]: l for l in (jload(os.path.join(thu_muc_kiemke(), "luat_vaitro.json")) or {}).get("luat", [])}
+    for i, theo in gop.items():
+        trung, bi_sua = sum(x.get("trung", 0) for x in theo.values()), sum(x.get("bi_sua", 0) for x in theo.values())
+        if i in kho and kho[i].get("co") != "XEM" and bi_sua >= 2 and bi_sua > 0.3 * trung:  # đã hạ (cờ XEM) thì thôi liệt kê
+            ds.append({"loai": "kho", **kho[i], "trung": trung, "bi_sua": bi_sua, "theo_du_an": theo})
+    return ds
+
+
+def in_bang(ds):
+    for n, l in enumerate(ds, 1):
+        dk = " & ".join(("KHÔNG " if d.get("khong") else "") + d["dac_trung"] + (f" ~ {d['rx']}" if "rx" in d else "") for d in l["dk"])
+        if l["loai"] == "kho":
+            print(f"{n:>3}. [KHO {l['id']}] {l['vai_tro']} ← {dk} · trúng {l['trung']}, bị sửa {l['bi_sua']} → đề xuất hạ (--ha-luat) / sửa / giữ")
+        else:
+            print(f"{n:>3}. [{l['pham_vi'].upper()}] {l['vai_tro']} ← {dk}" + (f" · cờ {l['co']}" if l.get("co") else "")
+                  + f" · từ {l['tu_du_an']} · trúng {l['so_file']} file, đúng {l['dung']}, sửa được {l['sua_duoc']}"
+                  + (f", SAI {len(l['sai'])}: {', '.join(l['sai'][:5])}" if l["sai"] else "") + f" · {l['ly_do']}")
+            print(f"       vd: {'; '.join(l['vi_du'])}")
+
+
+def lenh_luat(p, args):
+    """Các lệnh luật của kiemke (plan mục 1b). Trả True nếu đã xử lý (không chạy kiemke)."""
+    if "--de-xuat-luat" in args:
+        tool = (jload(p.f("FILE_INDEX.kiemke-tool.json")) or {}).get("rows")
+        if not tool:
+            sys.exit("LỖI: chưa có FILE_INDEX.kiemke-tool.json — chạy kiemke trước.")
+        res, _ = merge(p)
+        cuoi = {f: s(r.get("Vai trò")) for f, r in res["FILE_INDEX"].items()}
+        dong = []
+        for _, fn, path, sheet, buoc, base in data_files(p):
+            if sheet == "FILE_INDEX" and base in ("kiemke", "user"):
+                dong += [x for x in (jload_rows(path)[1] or []) if "Vai trò" in x]
+        cu = {json.dumps([l["vai_tro"], l["dk"]], ensure_ascii=False, sort_keys=True): l for l in (jload(p.f("_luat_de_xuat.json")) or {}).get("luat", [])}
+        kho = {json.dumps([l["vai_tro"], l["dk"]], ensure_ascii=False, sort_keys=True) for l in nap_luat()[0]}
+        ds = [l for l in de_xuat_luat(tool, cuoi, dong, p.cfg)
+              if json.dumps([l["vai_tro"], l["dk"]], ensure_ascii=False, sort_keys=True) not in kho]  # đã có trong kho chung: chạy lại kiemke là máy gán
+        for l in ds:  # giữ dấu bỏ của lần trước: luật người quản lý đã bỏ không đề xuất lại
+            c = cu.get(json.dumps([l["vai_tro"], l["dk"]], ensure_ascii=False, sort_keys=True))
+            if c and c.get("bo"):
+                l["bo"] = True
+        jdump(p.f("_luat_de_xuat.json"), {"ngay": TODAY.strftime("%Y-%m-%d"), "luat": ds})
+        dem_luat(p)  # cuối bước 1: LLM đã ghi vai trò → đếm lại bi_sua
+        print(f"Đề xuất {len(ds)} luật ({sum(1 for l in ds if l['pham_vi'] == 'chung')} CHUNG, {sum(1 for l in ds if l['pham_vi'] == 'rieng')} RIÊNG) → _data\\_luat_de_xuat.json")
+        in_bang([{"loai": "de_xuat", **l} for l in ds])
+        print("-> CHUNG: người quản lý xem bằng --luat-cho-duyet. RIÊNG: LLM bước 1 chép vào _data\\luat_vaitro.local.json nếu muốn máy tự gán lần sau.")
+        return True
+    if "--luat-cho-duyet" in args:
+        ds = bang_cho_duyet(p, "--ca-rieng" in args)
+        jdump(p.f("_luat_cho_duyet.json"), {"ngay": TODAY.strftime("%Y-%m-%d"), "ds": ds})
+        if not ds:
+            print("Không có luật chờ duyệt (chạy --de-xuat-luat trước).")
+        in_bang(ds)
+        print("-> Trình bảng này cho người quản lý. Chỉ chạy --duyet-luat-chung / --sua-luat / --bo-luat / --ha-luat khi người quản lý nói rõ số.")
+        return True
+    lenh = [a for a in ("--duyet-luat-chung", "--sua-luat", "--bo-luat", "--ha-luat") if a in args]
+    if not lenh:
+        return False
+    ds = (jload(p.f("_luat_cho_duyet.json")) or {}).get("ds", [])
+    i_lenh = args.index(lenh[0])  # không dùng opt(): opt xóa cờ khỏi args
+    so_txt = s(args[i_lenh + 1]) if i_lenh + 1 < len(args) else ""
+    rx_moi = args[i_lenh + 2] if i_lenh + 2 < len(args) else None
+    so = [int(x) for x in re.split(r"[,; ]+", so_txt) if x.isdigit()]
+    if not so or any(n < 1 or n > len(ds) for n in so):
+        sys.exit(f"LỖI: số luật {so_txt!r} không có trong bảng --luat-cho-duyet ({len(ds)} dòng) — chạy lại --luat-cho-duyet.")
+    if lenh[0] == "--sua-luat":
+        try:
+            re.compile(rx_moi or "", re.I)
+        except re.error as e:
+            sys.exit(f"LỖI: regex mới hỏng: {e}")
+        if not rx_moi or rx_moi.startswith("--"):
+            sys.exit('LỖI: thiếu regex mới — cú pháp: kiemke <GOC> --sua-luat <số> "<regex>"')
+    chon = [ds[n - 1] for n in so]
+    gio = TODAY.strftime("%Y-%m-%d")
+
+    def id_moi(l, co):
+        goc = "chung-" + re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFD", l["vai_tro"] + " " + chu_cua_rx(l["dk"][0].get("rx", l["dk"][0]["dac_trung"])))
+                                 .encode("ascii", "ignore").decode().lower()).strip("-")[:40]
+        i, n = goc, 2
+        while i in co:
+            i, n = f"{goc}-{n}", n + 1
+        return i
+
+    def sua(data):
+        co = {l["id"] for l in data["luat"]}
+        for l in chon:
+            if lenh[0] == "--ha-luat":
+                for k in data["luat"]:
+                    if k["id"] == l.get("id"):
+                        k["co"] = "XEM"
+                        k["ngay_sua"] = gio
+                continue
+            if lenh[0] == "--bo-luat":
+                if l["loai"] == "kho":
+                    data["luat"] = [k for k in data["luat"] if k["id"] != l["id"]]
+                continue
+            if l["loai"] == "kho":
+                k = next(k for k in data["luat"] if k["id"] == l["id"])
+            else:
+                k = {"id": id_moi(l, co), "ten": f"{l['vai_tro']} ← " + " & ".join(d.get("rx", d["dac_trung"]) for d in l["dk"])[:80],
+                     "vai_tro": l["vai_tro"], "pham_vi": "chung", "dk": l["dk"], "uu_tien": l.get("uu_tien", 50),
+                     "trang_thai": "duyet", "ngay_duyet": gio, "duyet_qua": "chat", "tu_du_an": l.get("tu_du_an")}
+                if l.get("co"):
+                    k["co"] = l["co"]
+                if "--co-xem" in args:  # người quản lý duyệt kèm cờ XEM (luật có file sai đã biết)
+                    k["co"] = "XEM"
+                data["luat"].append(k)
+                co.add(k["id"])
+            if lenh[0] == "--sua-luat":
+                i = next((j for j, d in enumerate(k["dk"]) if "rx" in d), None)
+                if i is None:
+                    sys.exit(f"LỖI: luật {k['id']} không có điều kiện regex để sửa (chỉ đặc trưng đúng/sai) — sửa bằng --bo-luat rồi đề xuất lại")
+                k["dk"] = k["dk"][:i] + [{**k["dk"][i], "rx": rx_moi}] + k["dk"][i + 1:]
+                l["dk"] = k["dk"]  # từ vựng ghi theo regex đã sửa
+                k["ngay_sua"] = gio
+            e = kiem_luat(k, "luat_vaitro.json")
+            if e:
+                sys.exit(f"LỖI: {e}")
+            print(f"Ghi kho chung: {k['id']} ({k['vai_tro']})")
+    khoa = {json.dumps([l["vai_tro"], l["dk"]], ensure_ascii=False, sort_keys=True) for l in chon if l["loai"] == "de_xuat"}  # trước khi --sua-luat đổi dk
+    if lenh[0] != "--bo-luat" or any(l["loai"] == "kho" for l in chon):  # bỏ luật đề xuất không đổi kho: không ghi, không thêm bản lịch sử
+        ghi_kho_luat(sua)
+    moi_tv = [l for l in chon if l["loai"] == "de_xuat" and l.get("nguon") != "từ vựng" and lenh[0] in ("--duyet-luat-chung", "--sua-luat")]
+    if moi_tv:  # từ vựng chung chỉ lớn lên khi người quản lý duyệt luật (plan mục 1)
+        f_tv = os.path.join(thu_muc_kiemke(), "tu_vung.json")
+        tv = jload(f_tv) or {"tu": []}
+        for l in moi_tv:
+            d = next((d for d in l["dk"] if "rx" in d), None)
+            if d:
+                tv["tu"].append({"rx": chu_cua_rx(d["rx"]).strip() or d["rx"], "vai_tro": l["vai_tro"], "dac_trung": d["dac_trung"], "rx_luat": d["rx"],
+                                 "dk_them": [x for x in l["dk"] if x is not d], "ngay": gio})
+        jdump(f_tv, tv)
+    de = jload(p.f("_luat_de_xuat.json")) or {"luat": []}
+    for l in de["luat"]:
+        if json.dumps([l["vai_tro"], l["dk"]], ensure_ascii=False, sort_keys=True) in khoa:
+            l["bo" if lenh[0] == "--bo-luat" else "da_duyet"] = True
+    jdump(p.f("_luat_de_xuat.json"), de)
+    print("-> chạy lại kiemke trên dự án để thấy tác dụng; kiemthu phải xanh.")
+    return True
+
+
+def dem_luat(p, chi_tiet=None):
+    """Bộ đếm luật CHUNG của dự án (_data\\_luat_thongke.json, không ghi _MASTER): trung = file luật chung đó THẮNG (quyết vai trò máy),
+    bi_sua = trong đó Vai trò cuối (LLM/user) khác vai trò của luật. chi_tiet = {fid: (vai trò, id luật)} của lần kiemke
+    (lưu _vaitro_may.json để --de-xuat-luat cuối bước 1 đếm lại sau khi LLM ghi). Người quản lý gộp bằng tool\\gop_luat.py."""
+    if chi_tiet is None:
+        chi_tiet = {f: tuple(v) for f, v in (jload(p.f("_vaitro_may.json")) or {}).items()}
+    else:
+        jdump(p.f("_vaitro_may.json"), chi_tiet)
+    res, _ = merge(p)
+    dem = defaultdict(lambda: {"trung": 0, "bi_sua": 0})
+    for fid, (vt, i) in chi_tiet.items():
+        dem[i]["trung"] += 1
+        cuoi = s(res["FILE_INDEX"].get(fid, {}).get("Vai trò"))
+        if cuoi and cuoi != vt:
+            dem[i]["bi_sua"] += 1
+    jdump(p.f("_luat_thongke.json"), {i: dict(v, ngay=TODAY.strftime("%Y-%m-%d")) for i, v in sorted(dem.items())})
+
+
+def gan_vai_tro_may(rows, ck, cfg, crc_dia=None, luat=None, trang1=None, chi_tiet=None):
     """Chạy đủ các lớp máy cho mọi file, lấy lớp cao nhất có vai trò (Cấu hình > Luật riêng > Cấu trúc > Luật chung > Trang 1).
-    Lớp thấp hơn nói vai trò khác → Cờ vai trò 'XEM: <lớp> nói <vai trò>'. -> {fid: {Vai trò, Nguồn vai trò, Cờ vai trò, Thay thế cho, Ghi chú}}."""
+    Lớp thấp hơn nói vai trò khác → Cờ vai trò 'XEM: <lớp> nói <vai trò>'; luật chung thắng ở dự án chưa --da-xem-luat → 'Luật chưa duyệt'.
+    luat = (chung, riêng) (mặc định: kho chung đã duyệt, không luật riêng); trang1 = đặc trưng trang 1 (L4).
+    chi_tiet (dict, nếu truyền) nhận {fid: (vai trò, id luật chung được chọn)} cho bộ đếm.
+    -> {fid: {Vai trò, Nguồn vai trò, Cờ vai trò, Thay thế cho, Ghi chú}}."""
+    chung, rieng = luat if luat is not None else nap_luat()[:2]
+    dts = tinh_dac_trung(rows, trang1)
     l1 = l1_cau_hinh(rows, cfg)
-    l2c = l2_doan(rows)
-    l3 = l3_cau_truc(rows, ck, cfg, l1, l2c, crc_dia)
-    lop = {"Cấu hình": l1, "Luật riêng": {}, "Cấu trúc": l3, "Luật chung": l2c, "Trang 1": {}}
+    l2r, l2c = ap_luat(rieng, dts), ap_luat(chung, dts)
+    l3 = l3_cau_truc(rows, ck, cfg, l1, {**l2c, **l2r}, crc_dia)
+    l4 = ap_luat(rieng + chung, {f: dts[f] for f in (trang1 or {})}, chi_trang1=True) if trang1 else {}
+    lop = {"Cấu hình": l1, "Luật riêng": l2r, "Cấu trúc": l3, "Luật chung": l2c, "Trang 1": l4}
     ra = {}
     for r in rows:
         fid = r["ID"]
@@ -861,13 +1249,15 @@ def gan_vai_tro_may(rows, ck, cfg, crc_dia=None):
             if fid not in lop[ten]:
                 continue
             vt, info = lop[ten][fid]
-            if info.get("co"):
+            if info.get("co") and (thang is None or ten not in ("Luật chung", "Luật riêng", "Trang 1") or vt == thang[1]):
                 co.append(info["co"])
             if not vt:
                 continue
             if thang is None:
                 thang, x = (ten, vt), {"Vai trò": vt, "Nguồn vai trò": ten,
                                        **{k: info[k] for k in ("Thay thế cho", "Ghi chú") if info.get(k)}}
+                if ten == "Luật chung" and not cfg.get("kiemke_luat_da_xem"):
+                    co.append("Luật chưa duyệt")
             elif vt != thang[1]:
                 co.append(f"XEM: {ten} nói {vt}")
             elif info.get("Thay thế cho") and "Thay thế cho" not in x:  # lớp khác cùng vai trò biết bản bị thay (vd mốc _cauhinh của chuỗi TCQ)
@@ -876,11 +1266,22 @@ def gan_vai_tro_may(rows, ck, cfg, crc_dia=None):
             x["Cờ vai trò"] = "; ".join(dict.fromkeys(co))
         if x:
             ra[fid] = x
+        if chi_tiet is not None and thang and thang[0] == "Luật chung":  # bộ đếm: chỉ file luật chung THẮNG (lớp cao hơn đè thì luật không quyết)
+            chi_tiet[fid] = (thang[1], l2c[fid][1]["luat"])
     return ra
 
 
 def cmd_kiemke(goc, args=()):
     p = P(goc).need()
+    if lenh_luat(p, args):
+        return
+    if "--da-xem-luat" in args:  # user đã xem luật chung áp ở dự án này → tắt cờ 'Luật chưa duyệt' (như phanloai --duyet-luat)
+        p.cfg["kiemke_luat_da_xem"] = True
+        jdump(p.f("_cauhinh.json"), p.cfg)
+        print("Đã ghi kiemke_luat_da_xem = true vào _cauhinh.json")
+    chung, rieng, loi_luat = nap_luat(p)
+    for e in loi_luat:
+        print(f"XEM: luật hỏng, bỏ qua — {e}")
     dot_moi = "--dot-moi" in args
     old = {}
     for r in (jload(p.f("FILE_INDEX.kiemke-tool.json")) or {}).get("rows", []):
@@ -962,11 +1363,13 @@ def cmd_kiemke(goc, args=()):
             except OSError:
                 crc_cache[r["ID"]] = None
         return crc_cache[r["ID"]]
-    may = gan_vai_tro_may(rows, ck, p.cfg, crc_dia)
+    chi_tiet = {}
+    may = gan_vai_tro_may(rows, ck, p.cfg, crc_dia, (chung, rieng), chi_tiet=chi_tiet)
     for r in rows:
         for c, v in may.get(r["ID"], {}).items():
             r[c] = v if c != "Ghi chú" or not r.get(c) else f"{r[c]}; {v}"
     write_tool(p, "FILE_INDEX", "kiemke", rows)
+    dem_luat(p, chi_tiet)
     if ck_cu is not None:
         sosanh = lambda a, b: {k: v for k, v in a.items() if k != "mtime"} == {k: v for k, v in b.items() if k != "mtime"}
         bay_gio = datetime.datetime.now()

@@ -1,0 +1,144 @@
+{
+ "_ghi_chu": "Từ vựng chung cho máy xếp luật đề xuất vào CHUNG / RIÊNG (plan mục 1). Khởi tạo 02/12 từ: regex của vai_tro_doan cũ, bảng vai trò buoc\\1-kiemke.md (chỉ từ có vai trò ổn định; bỏ IDD, FF&E, BOQ, HSMT vì cùng chữ có ở bản bổ sung) và các dạng chung plan ghi sẵn (mục 1 ví dụ, 4b, cột 'Dạng chung đề xuất' của 4c). Chỉ lớn lên khi người quản lý duyệt luật. Mỗi mục: rx (so trên chữ của luật đề xuất và tên file nó phủ), vai_tro (để dựng luật tổng quát; null = chỉ là từ chung), dac_trung + dk_them + uu_tien + co cho luật tổng quát.",
+ "tu": [
+  {
+   "rx": "\\.msg$|^msg$",
+   "vai_tro": "Mail",
+   "dac_trung": "loai",
+   "rx_luat": "^msg$",
+   "uu_tien": 90
+  },
+  {
+   "rx": "pvcv|ph[aạ]m vi c[oô]ng vi[eệ]c",
+   "vai_tro": "Scope",
+   "dac_trung": "ten_file",
+   "rx_luat": "(?<![a-z0-9])pvcv(?![a-z0-9])|ph[aạ]m vi c[oô]ng vi[eệ]c",
+   "uu_tien": 80,
+   "dk_them": [
+    {
+     "dac_trung": "loai",
+     "rx": "^(xlsx|xlsm|xls|pdf|doc|docx)$"
+    }
+   ]
+  },
+  {
+   "rx": "tender quer|\\btcq",
+   "vai_tro": "Làm rõ",
+   "dac_trung": "ten_file",
+   "rx_luat": "tender quer|\\btcq",
+   "uu_tien": 70,
+   "dk_them": [
+    {
+     "dac_trung": "loai",
+     "rx": "^(xlsx|pdf)$"
+    }
+   ]
+  },
+  {
+   "rx": "as-?built",
+   "vai_tro": "Tham khảo",
+   "dac_trung": "duong_dan_day_du",
+   "rx_luat": "as-?built",
+   "uu_tien": 60
+  },
+  {
+   "rx": "(^|/)(mep|lighting)\\b|/(elek|elv|fire|hvac|plum)/",
+   "vai_tro": "Ngoài scope",
+   "dac_trung": "duong_dan_day_du",
+   "rx_luat": "(^|/)(mep|lighting)\\.zip|/(elek|elv|fire|hvac|plum)/",
+   "uu_tien": 55
+  },
+  {
+   "rx": "project schedule|ti[eế]n đ[oộ]|rules and regulations|n[oộ]i quy|logistic",
+   "vai_tro": "Tham khảo",
+   "dac_trung": "duong_dan_day_du",
+   "rx_luat": "project schedule|rules and regulations|logistic",
+   "uu_tien": 50
+  },
+  {
+   "rx": "\\bve list\\b",
+   "vai_tro": "Tham khảo",
+   "dac_trung": "ten_file",
+   "rx_luat": "\\bve[ _-]*list\\b",
+   "uu_tien": 50
+  },
+  {
+   "rx": "render|concept|perspective|ph[oố]i c[aả]nh",
+   "vai_tro": "Tham khảo",
+   "dac_trung": "duong_dan_day_du",
+   "rx_luat": "render|concept|perspective|ph[oố]i c[aả]nh",
+   "uu_tien": 45
+  },
+  {
+   "rx": "specimen|annex|m[aẫ]u h[oợ]p đ[oồ]ng",
+   "vai_tro": "Ngoài scope",
+   "dac_trung": "ten_file",
+   "rx_luat": "specimen|m[aẫ]u h[oợ]p đ[oồ]ng",
+   "uu_tien": 52
+  },
+  {
+   "rx": "drawing register|drawing list",
+   "vai_tro": "Chính",
+   "dac_trung": "ten_file",
+   "rx_luat": "drawing[ _-]*(register|list)",
+   "uu_tien": 50,
+   "dk_them": [
+    {
+     "dac_trung": "loai",
+     "rx": "^pdf$"
+    }
+   ]
+  },
+  {
+   "rx": "material[ _-]*(status|approval)|(?-i:\\bMAR\\b)",
+   "vai_tro": "Tham khảo",
+   "dac_trung": "ten_file",
+   "rx_luat": "material[ _-]*(status|approval)|(?-i:\\bMAR\\b)",
+   "uu_tien": 50,
+   "co": "XEM"
+  },
+  {
+   "rx": "approved",
+   "vai_tro": "Chính",
+   "dac_trung": "duong_dan_day_du",
+   "rx_luat": "approved",
+   "dk_them": [
+    {
+     "dac_trung": "co_so_bv"
+    }
+   ],
+   "uu_tien": 40
+  },
+  {
+   "rx": "\\.dwg$|^dwg$",
+   "vai_tro": "Bản cũ/Trùng",
+   "dac_trung": "loai",
+   "rx_luat": "^dwg$",
+   "dk_them": [
+    {
+     "dac_trung": "dwg_co_pdf"
+    }
+   ],
+   "uu_tien": 45
+  },
+  {
+   "rx": "^(jpe?g|png|heic|gif|bmp|tiff?)$|\\.(jpe?g|png|heic)\\$?$",
+   "vai_tro": "Tham khảo",
+   "dac_trung": "loai",
+   "rx_luat": "^(jpe?g|png|heic|gif|bmp|tiff?)$",
+   "uu_tien": 40
+  },
+  {
+   "rx": "batch",
+   "vai_tro": null
+  },
+  {
+   "rx": "\\brev\\b|revision",
+   "vai_tro": null
+  },
+  {
+   "rx": "updated?|final",
+   "vai_tro": null
+  }
+ ]
+}

@@ -91,7 +91,7 @@ def do(chi_tiet=False):
         con = []
         for x in llm:
             ids = [x["ID"]] if "ID" in x else [f for f, r in theo_id.items() if td.row_match(r, x["_loc"])]
-            if any(gan.get(f) != x["Vai trò"] for f in ids):
+            if any(dap.get(f) == x["Vai trò"] and gan.get(f) != x["Vai trò"] for f in ids):  # dòng còn cần = có file mà nó quyết vai trò cuối, máy chưa ra
                 con.append(x)
         print(f"{ten}: {len(rows)} file · máy gán {len(gan)} ({100 * len(gan) / len(rows):.1f}%), đúng {len(dung)}"
               f" ({100 * len(dung) / max(len(gan), 1):.1f}% trên file đã gán) · cờ {co} · dòng LLM bước 1: {len(llm)} → còn {len(con)}")
@@ -107,5 +107,51 @@ def do(chi_tiet=False):
                 print("   CÒN", {k: v for k, v in x.items() if k != "_file"})
 
 
-if __name__ == "__main__" and "--tao-mau" not in sys.argv:
+if __name__ == "__main__" and "--tao-mau" not in sys.argv and "--de-xuat" not in sys.argv:
     do("--chi-tiet" in sys.argv)
+
+
+def nap_mau(ten):
+    m = json.load(open(os.path.join(MAU, ten + ".json"), encoding="utf-8"))
+    rows = [{k: v for k, v in r.items() if not k.endswith("cuối")} for r in m["rows"]]
+    return m, rows, {r["ID"]: r.get("Vai trò cuối", "") for r in m["rows"]}
+
+
+def de_xuat(chi_tiet=False, luat=None):
+    """Chạy --de-xuat-luat trên 4 bộ mẫu rồi chấm mỗi luật CHUNG trên cả 4 dự án (cổng: đúng 100% ở mọi dự án). -> {khóa: luật}."""
+    gop = {}
+    for ten in DU_AN:
+        m, rows, dap = nap_mau(ten)
+        may = td.gan_vai_tro_may(rows, m["ck"], m["cfg"], crc_dia=lambda r: m["ck"].get(r["ID"], {}).get("crc"), luat=luat)
+        tool = [dict(r, **{"Vai trò": may.get(r["ID"], {}).get("Vai trò", "")}) for r in rows]
+        dong = [x for x in m["llm"] if td.file_buoc(x["_file"])[2] in ("kiemke", "user")]
+        ds = td.de_xuat_luat(tool, dap, dong, m["cfg"])
+        print(f"{ten}: {len(ds)} luật đề xuất ({sum(1 for l in ds if l['pham_vi'] == 'chung')} CHUNG)")
+        for l in ds:
+            k = json.dumps([l["vai_tro"], l["dk"]], ensure_ascii=False, sort_keys=True)
+            g = gop.setdefault(k, dict(l, tu=[]))
+            g["tu"].append(ten)
+            if chi_tiet or l["pham_vi"] == "chung":
+                print(f"   [{l['pham_vi'].upper()}] {l['vai_tro']} ← " + " & ".join(d['dac_trung'] + ('~' + d['rx'] if 'rx' in d else '') for d in l['dk'])
+                      + f" · sửa được {l['sua_duoc']}, sai {len(l['sai'])} · {l['ly_do']}")
+    print("\nLuật CHUNG chấm trên 4 dự án, file luật THẮNG khi áp thật (thắng/đúng/sai):")
+    for k, l in gop.items():
+        if l["pham_vi"] != "chung":
+            continue
+        o = []
+        chung = td.nap_luat()[0] + [dict(l, id="ung", trang_thai="duyet")]
+        for ten in DU_AN:  # chấm như khi áp thật: chỉ file luật này THẮNG (không lớp cao hơn: cấu hình, luật riêng, cấu trúc, luật chung ưu tiên hơn)
+            m, rows, dap = nap_mau(ten)
+            ct = {}
+            may = td.gan_vai_tro_may(rows, m["ck"], m["cfg"], crc_dia=lambda r: m["ck"].get(r["ID"], {}).get("crc"), luat=(chung, []), chi_tiet=ct)
+            thang = [f for f, x in may.items() if x.get("Nguồn vai trò") == "Luật chung" and ct.get(f, (0, 0))[1] == "ung"]
+            sai = [f for f in thang if dap.get(f) and dap[f] != l["vai_tro"]]
+            l.setdefault("sai_4", {})[ten] = sai
+            o.append(f"{ten} {len(thang)}/{len(thang) - len(sai)}/{len(sai)}" + (f" {sai[:4]}" if sai else ""))
+        l["cham"] = o
+        print(f"   {l['vai_tro']} ← " + " & ".join(d['dac_trung'] + ('~' + d['rx'] if 'rx' in d else '') for d in l['dk']) + f" (từ {', '.join(l['tu'])}): " + " · ".join(o))
+    return gop
+
+
+if __name__ == "__main__" and "--de-xuat" in sys.argv:
+    de_xuat("--chi-tiet" in sys.argv)

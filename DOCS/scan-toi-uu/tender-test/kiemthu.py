@@ -3614,12 +3614,15 @@ def kl1_to_mau_o_vai_tro_khi_co_co(tmp):
     assert str(ws.cell(row=2, column=c).fill.fgColor.rgb).endswith(td_mod.MAU_CO), ws.cell(row=2, column=c).fill.fgColor.rgb
     assert ws.cell(row=3, column=c).fill.fill_type is None
 
-def _may_tren_mau(ten):
-    """Chạy các lớp máy trên bộ mẫu kiemke_mau\\<ten>.json (không cần hồ sơ thật) -> (máy, dòng mẫu theo ID)."""
+def _may_tren_mau(ten, kho=False):
+    """Chạy các lớp máy trên bộ mẫu kiemke_mau\\<ten>.json (không cần hồ sơ thật) -> (máy, dòng mẫu theo ID).
+    kho=False: chỉ luật chung chuyển từ code cũ (vai_tro_doan) — phép kiểm P2 không đổi khi kho chung lớn lên; kho=True: cả kho hiện tại."""
     td_mod = _nap_tool()[0]
     m = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kiemke_mau", ten + ".json"), encoding="utf-8"))
     rows = [{k: v for k, v in r.items() if not k.endswith("cuối")} for r in m["rows"]]
-    return td_mod.gan_vai_tro_may(rows, m["ck"], m["cfg"], crc_dia=lambda r: m["ck"].get(r["ID"], {}).get("crc")), {r["ID"]: r for r in m["rows"]}
+    chung = td_mod.nap_luat()[0]
+    luat = (chung if kho else [l for l in chung if l.get("tu_du_an") == "(code cũ)"], [])
+    return td_mod.gan_vai_tro_may(rows, m["ck"], m["cfg"], crc_dia=lambda r: m["ck"].get(r["ID"], {}).get("crc"), luat=luat), {r["ID"]: r for r in m["rows"]}
 
 
 @kiem("KL2", "mau")
@@ -3802,6 +3805,273 @@ def kl2_moc_cau_hinh_trung_noi_dung(tmp):
     assert may["F1"]["Vai trò"] == may["F2"]["Vai trò"] == "Bản cũ/Trùng", may
 
 
+@kiem("KL3", "mau")
+def kl3_bo_may_ap_luat(tmp):
+    """P3 (plan mục 1): luật là dữ liệu; dk AND, khong = phủ định, re.I (muốn phân biệt hoa thường: (?-i:)), uu_tien lớn thắng, cờ của luật;
+    luật hỏng bị bỏ + báo; kho chung chỉ áp luật 'duyet', luật riêng (.local) áp hết; vai_tro_doan đã bỏ khỏi code."""
+    td_mod = _nap_tool()[0]
+    assert not hasattr(td_mod, "vai_tro_doan")
+    rows = [{"ID": "F1", "Đường dẫn": "a/GBIA-MAR-Material status.xlsx", "Loại": "xlsx"},
+            {"ID": "F2", "Đường dẫn": "a/Report 15 Mar 2026.xlsx", "Loại": "xlsx"},
+            {"ID": "F3", "Đường dẫn": "a/MAR list.pdf", "Loại": "pdf"}]
+    dts = td_mod.tinh_dac_trung(rows)
+    mar = {"id": "c-mar", "vai_tro": "Tham khảo", "dk": [{"dac_trung": "ten_file", "rx": "(?-i:\\bMAR\\b)"}, {"dac_trung": "loai", "rx": "^PDF$", "khong": True}], "co": "XEM"}
+    tk = {"id": "c-x", "vai_tro": "Ngoài scope", "dk": [{"dac_trung": "ten_file", "rx": "status"}], "uu_tien": 60}
+    r = td_mod.ap_luat([mar, tk], dts)
+    assert r["F1"] == ("Ngoài scope", {"luat": "c-x", "co": None}), r  # uu_tien 60 > 50
+    assert "F2" not in r and "F3" not in r, r  # 'Mar' tháng không trúng (?-i:), MAR.pdf bị 'khong'
+    assert td_mod.ap_luat([mar], dts)["F1"] == ("Tham khảo", {"luat": "c-mar", "co": "XEM: luật c-mar"})
+    d = os.path.join(tmp, "kho")
+    os.makedirs(d)
+    ghi(os.path.join(d, "luat_vaitro.json"), {"luat": [dict(mar, trang_thai="duyet"), dict(tk, trang_thai="de_xuat"),
+                                                       {"id": "hong", "vai_tro": "Chính", "dk": [{"dac_trung": "ten_file", "rx": "(("}], "trang_thai": "duyet"},
+                                                       {"id": "la", "vai_tro": "XYZ", "dk": [{"dac_trung": "ten_file", "rx": "a"}], "trang_thai": "duyet"}]})
+    p = _PT(tmp)
+    ghi(p.f("luat_vaitro.local.json"), {"luat": [{"id": "rieng-x", "vai_tro": "Chính", "dk": [{"dac_trung": "dot", "rx": "^1\\."}]}]})
+    os.environ["TD_KIEMKE_DIR"] = d
+    try:
+        chung, rieng, loi = td_mod.nap_luat(p)
+    finally:
+        os.environ.pop("TD_KIEMKE_DIR", None)
+    assert [l["id"] for l in chung] == ["c-mar"] and [l["id"] for l in rieng] == ["rieng-x"], (chung, rieng)
+    assert any("hong" in e and "regex" in e for e in loi) and any("XYZ" in e for e in loi), loi
+
+
+@kiem("KL3", "mau")
+def kl3_kho_chung_bang_luat_cu(tmp):
+    """P3: kho chung khởi tạo = đúng regex vai_tro_doan cũ → trên 4 bộ mẫu luật chung gán y như code cũ (SOFITEL 491 file, đúng 485;
+    6 sai đã biết: 4 annex specimen, F0607, F1050 — plan mục 4a)."""
+    may, mau = _may_tren_mau("SOFITEL")
+    lc = {f for f, x in may.items() if x.get("Nguồn vai trò") == "Luật chung"}
+    sai = sorted(f for f in lc if may[f]["Vai trò"] != mau[f]["Vai trò cuối"])
+    assert len(lc) == 491 and sai == ["F0008", "F0009", "F0010", "F0011", "F0607", "F1050"], (len(lc), sai)
+    assert all(may[f]["Cờ vai trò"].endswith("Luật chưa duyệt") or "Luật chưa duyệt" in may[f]["Cờ vai trò"] for f in lc)
+
+
+def _de_xuat_mau(ten):
+    td_mod = _nap_tool()[0]
+    m = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kiemke_mau", ten + ".json"), encoding="utf-8"))
+    may, mau = _may_tren_mau(ten)
+    rows = [dict({k: v for k, v in r.items() if not k.endswith("cuối")}, **{"Vai trò": may.get(r["ID"], {}).get("Vai trò", "")}) for r in m["rows"]]
+    dong = [x for x in m["llm"] if td_mod.file_buoc(x["_file"])[2] in ("kiemke", "user")]
+    return td_mod.de_xuat_luat(rows, {f: r["Vai trò cuối"] for f, r in mau.items()}, dong, m["cfg"])
+
+
+@kiem("KL3", "mau")
+def kl3_xep_chung_rieng_bang_4c(tmp):
+    """P3 ca kiểm thử của plan mục 4c: máy xếp luật LLM đã viết ra đúng bảng CHUNG / RIÊNG."""
+    def tim(ds, vt, chu):
+        x = [l for l in ds if l["vai_tro"] == vt and any(chu.lower() in json.dumps(d, ensure_ascii=False).lower() for d in l["dk"])]
+        assert x, (vt, chu, [(l["vai_tro"], l["dk"]) for l in ds])
+        return x[0]
+    tcx, so, gb, bl = (_de_xuat_mau(t) for t in ("TCX", "SOFITEL", "GBIA_VVIP", "Blanca_City"))
+    dwg = tim(bl, "Bản cũ/Trùng", "dwg_co_pdf")
+    assert dwg["pham_vi"] == "chung" and {"dac_trung": "dwg_co_pdf"} in dwg["dk"], dwg  # CHUNG có điều kiện
+    assert tim(tcx, "Tham khảo", "render")["pham_vi"] == "chung"
+    assert tim(tcx, "Scope", "ph[aạ]m vi")["pham_vi"] == "chung"
+    assert tim(so, "Ngoài scope", "specimen")["pham_vi"] == "chung"
+    assert tim(so, "Chính", "drawing[")["pham_vi"] == "chung"
+    assert tim(gb, "Tham khảo", "material")["pham_vi"] == "chung" and tim(gb, "Tham khảo", "material").get("co") == "XEM"
+    ap = tim(gb, "Chính", "approved")
+    assert ap["pham_vi"] == "chung" and {"dac_trung": "co_so_bv"} in ap["dk"], ap  # CHUNG có điều kiện
+    assert not [l for l in so if "tender queries" in json.dumps(l["dk"], ensure_ascii=False).lower()]  # TCQ gộp các đợt: L3 đã làm
+    for ds, chu in ((so, "onedrive_1_6"), (so, "main lobby"), (so, "area 51"), (tcx, "hstk id/260731"), (tcx, "l1 general plans"),
+                    (tcx, "định hướng boq"), (tcx, "ke hoach tinh khoi luong")):
+        x = [l for l in ds if chu in json.dumps(l["dk"], ensure_ascii=False).lower()]
+        assert x and all(l["pham_vi"] == "rieng" for l in x), (chu, [(l["pham_vi"], l["ly_do"]) for l in x])
+
+
+@kiem("KL3", "mau")
+def kl3_lenh_de_xuat_duyet_va_dem(tmp):
+    """P3 mục 1b qua CLI: luật riêng > cấu trúc; 'Luật chưa duyệt' tới khi --da-xem-luat; --de-xuat-luat → --luat-cho-duyet →
+    --duyet-luat-chung ghi kho (bản cũ vào _lichsu), --bo-luat không đề xuất lại; số sai báo lỗi; bộ đếm trung/bi_sua ở _data dự án."""
+    kho = os.path.join(tmp, "kho")
+    shutil.copytree(os.path.join(ROOT, "_MASTER", "kiemke"), kho, ignore=shutil.ignore_patterns("_lichsu", "_thongke_gop.json"))
+    os.environ["TD_KIEMKE_DIR"] = kho
+    goc = os.path.join(tmp, "DA")
+    inp = os.path.join(goc, "hoso")
+    for rel, nd in [("1.261001_HSMT/boq.xlsx", b"b"), ("1.261001_HSMT/mail.msg", b"m"), ("1.261001_HSMT/Render/r1.jpg", b"1"),
+                    ("1.261001_HSMT/Render/r2.jpg", b"22"), ("1.261001_HSMT/Anh/x.jpg", b"333"), ("1.261001_HSMT/Batch 1/ID-L01-101.pdf", b"a"),
+                    ("1.261001_HSMT/Batch 2/ID-L01-101.pdf", b"bb"), ("1.261001_HSMT/tcq.xlsx", b"t")]:
+        tao_file(inp, rel, nd)
+    td_ok("init", goc, "--input", "hoso", "--boq", "1.261001_HSMT/boq.xlsx", "--tcq", "1.261001_HSMT/tcq.xlsx", "--du-an", "T")
+    td_ok("kiemke", goc)
+    f = {r["Đường dẫn"]: r for r in doc_index(goc)}
+    assert f["1.261001_HSMT/mail.msg"].get("Cờ vai trò") == "Luật chưa duyệt", f["1.261001_HSMT/mail.msg"]
+    assert doc_json(goc, "_luat_thongke.json")["chung-mail"]["trung"] == 1
+    # luật riêng đè cấu trúc: Batch 1 bị L3 gọi Bản cũ, luật riêng nói Chính → Chính, nguồn Luật riêng, cờ XEM: Cấu trúc nói …
+    ghi(os.path.join(goc, "10_TENDER", "_data", "luat_vaitro.local.json"),
+        {"luat": [{"id": "rieng-b1", "vai_tro": "Chính", "dk": [{"dac_trung": "duong_dan", "rx": "Batch 1/"}]}]})
+    td_ok("kiemke", goc, "--da-xem-luat")
+    f = {r["Đường dẫn"]: r for r in doc_index(goc)}
+    b1 = f["1.261001_HSMT/Batch 1/ID-L01-101.pdf"]
+    assert (b1["Vai trò"], b1["Nguồn vai trò"], b1.get("Cờ vai trò")) == ("Chính", "Luật riêng", "XEM: Cấu trúc nói Bản cũ/Trùng"), b1
+    assert "Cờ vai trò" not in f["1.261001_HSMT/mail.msg"], f["1.261001_HSMT/mail.msg"]
+    assert doc_json(goc, "_cauhinh.json")["kiemke_luat_da_xem"] is True
+    # LLM gán ảnh: 2 render + 1 ảnh khác → đề xuất CHUNG (từ vựng) render và ảnh
+    fid = {r["Đường dẫn"]: r["ID"] for r in doc_index(goc)}
+    ghi(os.path.join(goc, "10_TENDER", "_data", "FILE_INDEX.kiemke.json"), {"rows": [
+        {"_loc": {"Đường dẫn": "/Render/"}, "Vai trò": "Tham khảo"}, {"ID": fid["1.261001_HSMT/Anh/x.jpg"], "Vai trò": "Tham khảo"}]})
+    out = td_ok("kiemke", goc, "--de-xuat-luat")
+    assert "CHUNG" in out and "render" in out, out
+    out = td_ok("kiemke", goc, "--luat-cho-duyet")
+    so_dong = [ln for ln in out.splitlines() if re.match(r"\s+\d+\. \[", ln)]
+    assert len(so_dong) >= 2, out
+    rc, out = td("kiemke", goc, "--duyet-luat-chung", "99")
+    assert rc != 0 and "không có trong bảng" in out, out
+    n_render = next(ln.split(".")[0].strip() for ln in so_dong if "render" in ln)
+    n_khac = next(ln.split(".")[0].strip() for ln in so_dong if "render" not in ln)
+    truoc = json.load(open(os.path.join(kho, "luat_vaitro.json"), encoding="utf-8"))["luat"]
+    td_ok("kiemke", goc, "--duyet-luat-chung", n_render)
+    sau = json.load(open(os.path.join(kho, "luat_vaitro.json"), encoding="utf-8"))["luat"]
+    moi = [l for l in sau if l["id"] not in {x["id"] for x in truoc}]
+    assert len(moi) == 1 and moi[0]["duyet_qua"] == "chat" and moi[0]["trang_thai"] == "duyet" and moi[0]["vai_tro"] == "Tham khảo", moi
+    assert os.listdir(os.path.join(kho, "_lichsu")), "không lưu bản cũ"
+    td_ok("kiemke", goc, "--bo-luat", n_khac)
+    td_ok("kiemke", goc, "--de-xuat-luat")
+    out = td_ok("kiemke", goc, "--luat-cho-duyet")
+    assert "render" not in out.split("->")[0].lower() or "Không có" in out, out  # render đã duyệt: máy tự gán, không đề xuất lại
+    de = doc_json(goc, "_luat_de_xuat.json")["luat"]
+    assert all(l.get("bo") for l in de if "jpe?g" in json.dumps(l["dk"])), de  # luật đã bỏ giữ dấu bỏ
+    td_ok("kiemke", goc)
+    f = {r["Đường dẫn"]: r for r in doc_index(goc)}
+    assert (f["1.261001_HSMT/Render/r1.jpg"].get("Vai trò"), f["1.261001_HSMT/Render/r1.jpg"].get("Nguồn vai trò")) == ("Tham khảo", "Luật chung")
+    tk = doc_json(goc, "_luat_thongke.json")
+    assert tk[moi[0]["id"]]["trung"] == 2 and tk[moi[0]["id"]]["bi_sua"] == 0, tk
+
+
+@kiem("KL3", "mau")
+def kl3_gop_bo_dem_va_de_xuat_ha(tmp):
+    """P3: người quản lý gộp _luat_thongke.json các dự án → _MASTER\\kiemke\\_thongke_gop.json (ở đây thư mục tạm);
+    luật bị sửa ngược ≥ 2 và > 30% số trúng → --luat-cho-duyet liệt kê để hạ / sửa / giữ; --ha-luat gắn cờ XEM."""
+    import contextlib
+    import io
+    td_mod = _nap_tool()[0]
+    import gop_luat
+    kho = os.path.join(tmp, "kho")
+    os.makedirs(kho)
+    ghi(os.path.join(kho, "luat_vaitro.json"), {"luat": [{"id": "chung-a", "vai_tro": "Tham khảo", "dk": [{"dac_trung": "loai", "rx": "^jpg$"}], "trang_thai": "duyet"},
+                                                        {"id": "chung-b", "vai_tro": "Mail", "dk": [{"dac_trung": "loai", "rx": "^msg$"}], "trang_thai": "duyet"}]})
+    gocs = []
+    for ten, tk in (("A", {"chung-a": {"trung": 3, "bi_sua": 2}, "chung-b": {"trung": 10, "bi_sua": 1}}), ("B", {"chung-a": {"trung": 1, "bi_sua": 1}})):
+        g = os.path.join(tmp, ten)
+        ghi(os.path.join(g, "10_TENDER", "_data", "_luat_thongke.json"), tk)
+        ghi(os.path.join(g, "10_TENDER", "_data", "_cauhinh.json"), {"input": "x", "du_an": ten})
+        gocs.append(g)
+    os.environ["TD_KIEMKE_DIR"] = kho
+    with contextlib.redirect_stdout(io.StringIO()):
+        gop_luat.gop(gocs)
+    gop = json.load(open(os.path.join(kho, "_thongke_gop.json"), encoding="utf-8"))
+    assert gop == {"chung-a": {"A": {"trung": 3, "bi_sua": 2}, "B": {"trung": 1, "bi_sua": 1}}, "chung-b": {"A": {"trung": 10, "bi_sua": 1}}}, gop
+    ds = td_mod.bang_cho_duyet(_PT(os.path.join(gocs[0], "10_TENDER", "_data")))
+    assert [(l["loai"], l["id"], l["bi_sua"]) for l in ds] == [("kho", "chung-a", 3)], ds  # chung-b: 1 lần sửa / 10 không đủ
+
+
+@kiem("KL3", "mau")
+def kl3_do_sau_khi_duyet_02_12(tmp):
+    """P3 đo sau khi user duyệt trong chat 02/12 (luật 1 DWG có PDF, 3 specimen, 5 approved+Số BV, 6 material status, 7 drawing register
+    kèm XEM, 8 phạm vi công việc kèm XEM; không duyệt ảnh, render): GBIA máy gán đúng 22/23, chỉ còn F0002 cho LLM (8/9 dòng);
+    Blanca DWG có PDF 305 file đều Bản cũ/Trùng; SOFITEL specimen sửa 4 lỗi máy cũ; sai đã biết: F1052 (drawing register, có cờ XEM), TCX F0008 (có cờ XEM)."""
+    may, mau = _may_tren_mau("GBIA_VVIP", kho=True)
+    gan = {f for f, x in may.items() if x.get("Vai trò")}
+    assert gan == set(mau) - {"F0002"} and all(may[f]["Vai trò"] == mau[f]["Vai trò cuối"] for f in gan), sorted(set(mau) - gan)
+    assert "XEM" in may["F0003"].get("Cờ vai trò", ""), may["F0003"]
+    may, mau = _may_tren_mau("Blanca_City", kho=True)
+    dwg = [f for f, x in may.items() if x.get("Nguồn vai trò") == "Luật chung" and mau[f]["Loại"] == "dwg"]
+    assert len(dwg) == 305 and all(mau[f]["Vai trò cuối"] == "Bản cũ/Trùng" for f in dwg) and "F0435" not in may, (len(dwg), may.get("F0435"))
+    may, mau = _may_tren_mau("SOFITEL", kho=True)
+    assert all(may[f]["Vai trò"] == "Ngoài scope" for f in ("F0008", "F0009", "F0010", "F0011"))
+    assert may["F1052"]["Vai trò"] == "Chính" and may["F1052"]["Cờ vai trò"].startswith("XEM: luật"), may["F1052"]
+    may, mau = _may_tren_mau("TCX", kho=True)
+    assert may["F0008"]["Vai trò"] == "Scope" and "XEM" in may["F0008"]["Cờ vai trò"], may["F0008"]
+
+
+@kiem("KL3", "mau")
+def kl3_lenh_sua_va_ha_luat(tmp):
+    """Audit P3 vòng 1: --sua-luat N "<rx>" ghi luật với regex mới (không văng lỗi); thiếu/hỏng regex → LỖI không ghi;
+    --ha-luat N gắn cờ XEM cho luật kho bị sửa ngược nhiều; chỉ file luật chung THẮNG mới vào bộ đếm (L3 đè thì không đếm)."""
+    kho = os.path.join(tmp, "kho")
+    shutil.copytree(os.path.join(ROOT, "_MASTER", "kiemke"), kho, ignore=shutil.ignore_patterns("_lichsu", "_thongke_gop.json"))
+    os.environ["TD_KIEMKE_DIR"] = kho
+    goc = os.path.join(tmp, "DA")
+    inp = os.path.join(goc, "hoso")
+    for rel, nd in [("1.261001_HSMT/boq.xlsx", b"b"), ("1.261001_HSMT/tcq.xlsx", b"t"), ("1.261001_HSMT/Render/r1.jpg", b"1"),
+                    ("1.261001_HSMT/Render/r2.jpg", b"22"), ("1.261001_HSMT/m.msg", b"m"), ("2.261010_ADD01/m2.msg", b"m")]:
+        tao_file(inp, rel, nd)
+    td_ok("init", goc, "--input", "hoso", "--boq", "1.261001_HSMT/boq.xlsx", "--tcq", "1.261001_HSMT/tcq.xlsx", "--du-an", "T")
+    td_ok("kiemke", goc)
+    tk = doc_json(goc, "_luat_thongke.json")
+    assert tk.get("chung-mail", {}).get("trung") == 1, tk  # m2.msg trùng nội dung đợt trước: L3 thắng, không đếm cho luật mail
+    fid_m = next(r["ID"] for r in doc_index(goc) if r["Đường dẫn"] == "1.261001_HSMT/m.msg")
+    ghi(os.path.join(goc, "10_TENDER", "_data", "FILE_INDEX.kiemke-5.json"), {"rows": [{"ID": fid_m, "Vai trò": "Tham khảo"}]})
+    td_ok("kiemke", goc, "--de-xuat-luat")  # cuối bước 1: đếm lại sau khi LLM ghi
+    assert doc_json(goc, "_luat_thongke.json")["chung-mail"]["bi_sua"] == 1, doc_json(goc, "_luat_thongke.json")
+    os.remove(os.path.join(goc, "10_TENDER", "_data", "FILE_INDEX.kiemke-5.json"))
+    ghi(os.path.join(goc, "10_TENDER", "_data", "FILE_INDEX.kiemke.json"), {"rows": [{"_loc": {"Đường dẫn": "/Render/"}, "Vai trò": "Tham khảo"}]})
+    td_ok("kiemke", goc, "--de-xuat-luat")
+    out = td_ok("kiemke", goc, "--luat-cho-duyet")
+    n = next(ln.split(".")[0].strip() for ln in out.splitlines() if re.match(r"\s+\d+\. \[", ln) and "render" in ln)
+    rc, out = td("kiemke", goc, "--sua-luat", n)
+    assert rc != 0 and "regex" in out, out
+    rc, out = td("kiemke", goc, "--sua-luat", n, "((")
+    assert rc != 0 and "regex" in out, out
+    td_ok("kiemke", goc, "--sua-luat", n, "/render/")
+    l = [x for x in json.load(open(os.path.join(kho, "luat_vaitro.json"), encoding="utf-8"))["luat"] if x["duyet_qua"] == "chat" and x["dk"][0]["rx"] == "/render/"]
+    assert len(l) == 1 and l[0]["vai_tro"] == "Tham khảo", l
+    ghi(os.path.join(kho, "_thongke_gop.json"), {l[0]["id"]: {"A": {"trung": 4, "bi_sua": 3}}})
+    out = td_ok("kiemke", goc, "--luat-cho-duyet")
+    n = next(ln.split(".")[0].strip() for ln in out.splitlines() if "[KHO " + l[0]["id"] in ln)
+    td_ok("kiemke", goc, "--ha-luat", n)
+    l = [x for x in json.load(open(os.path.join(kho, "luat_vaitro.json"), encoding="utf-8"))["luat"] if x["id"] == l[0]["id"]]
+    assert l[0].get("co") == "XEM", l
+
+
+@kiem("KL3", "mau")
+def kl3_audit_vong2(tmp):
+    """Audit P3 vòng 2: --sua-luat luật đề xuất thô ghi regex MỚI vào từ vựng; luật chỉ có đặc trưng đúng/sai → LỖI rõ, không văng;
+    luật kho đã hạ (cờ XEM) không liệt kê lại; dòng ID cùng thư mục mà tên khớp từ vựng → luật dạng chung, không phải luật thư mục."""
+    td_mod = _nap_tool()[0]
+    tu_vung = td_mod.nap_tu_vung()
+    rows = [{"ID": f"F{i}", "Đường dẫn": f"1.261001_HSMT/Tai lieu/{t}", "Loại": t.rsplit(".", 1)[1], "Vai trò": ""} for i, t in enumerate(
+        ["09b Specimen of Contract.docx", "09c Specimen of Bond.docx", "khac a.docx", "khac b.docx"])]
+    dong = [{"ID": f"F{i}", "Vai trò": "Ngoài scope"} for i in range(4)]
+    ds = td_mod.de_xuat_luat(rows, {f"F{i}": "Ngoài scope" for i in range(4)}, dong, {"du_an": "T"}, tu_vung, {})
+    assert any(l["nguon"] == "từ vựng" and "specimen" in l["dk"][0]["rx"] for l in ds), ds
+    assert any(l["nguon"] == "dòng ID cùng thư mục" and l["so_file"] == 4 for l in ds), ds  # 2 file 'khac' gom thư mục
+    kho = os.path.join(tmp, "kho")
+    shutil.copytree(os.path.join(ROOT, "_MASTER", "kiemke"), kho, ignore=shutil.ignore_patterns("_lichsu", "_thongke_gop.json"))
+    os.environ["TD_KIEMKE_DIR"] = kho
+    p = _PT(tmp)
+    ghi(p.f("_luat_de_xuat.json"), {"luat": [
+        {"vai_tro": "Tham khảo", "dk": [{"dac_trung": "ten_file", "rx": "abc"}], "pham_vi": "chung", "nguon": "_loc", "tu_du_an": "T", "so_file": 1, "dung": 1, "sai": [], "sua_duoc": 1, "vi_du": [], "ly_do": ""},
+        {"vai_tro": "Chính", "dk": [{"dac_trung": "co_so_bv"}], "pham_vi": "chung", "nguon": "_loc", "tu_du_an": "T", "so_file": 1, "dung": 1, "sai": [], "sua_duoc": 1, "vi_du": [], "ly_do": ""}]})
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        td_mod.lenh_luat(p, ["--luat-cho-duyet"])
+        td_mod.lenh_luat(p, ["--sua-luat", "1", "abcd"])
+    tv = json.load(open(os.path.join(kho, "tu_vung.json"), encoding="utf-8"))["tu"]
+    assert tv[-1]["rx_luat"] == "abcd", tv[-1]
+    assert json.load(open(p.f("_luat_de_xuat.json"), encoding="utf-8"))["luat"][0].get("da_duyet") is True  # sửa rồi duyệt: không đề xuất lại
+    n_ls = len(os.listdir(os.path.join(kho, "_lichsu")))
+    with contextlib.redirect_stdout(io.StringIO()):
+        td_mod.lenh_luat(p, ["--luat-cho-duyet"])  # còn 1 dòng: luật chỉ có co_so_bv
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            td_mod.lenh_luat(p, ["--sua-luat", "1", "x"])
+        raise AssertionError("không báo lỗi luật không có regex")
+    except SystemExit as e:
+        assert "không có điều kiện regex" in str(e), e
+    with contextlib.redirect_stdout(io.StringIO()):
+        td_mod.lenh_luat(p, ["--bo-luat", "1"])
+    assert len(os.listdir(os.path.join(kho, "_lichsu"))) == n_ls, "bỏ luật đề xuất mà vẫn ghi kho"
+    kl = json.load(open(os.path.join(kho, "luat_vaitro.json"), encoding="utf-8"))["luat"]
+    kl[0]["co"] = "XEM"
+    ghi(os.path.join(kho, "luat_vaitro.json"), {"luat": kl})
+    ghi(os.path.join(kho, "_thongke_gop.json"), {kl[0]["id"]: {"A": {"trung": 4, "bi_sua": 4}}})
+    assert not [l for l in td_mod.bang_cho_duyet(p) if l["loai"] == "kho"]
+
+
 def main():
     args = set(sys.argv[1:])
     chi = [a.split("=", 1)[1] for a in args if a.startswith("--chi=")]  # --chi=kl1: chỉ chạy phép kiểm có tên bắt đầu bằng chuỗi này
@@ -3832,6 +4102,7 @@ def main():
             print(f"LỖI   GĐ{gd} {fn.__name__}\n{traceback.format_exc()}")
         finally:
             os.environ.pop("TD_CODE_ID_DIR", None)
+            os.environ.pop("TD_KIEMKE_DIR", None)
             shutil.rmtree(tmp, ignore_errors=True)
     print(f"\n{dat} đạt, {hong} hỏng")
     sys.exit(1 if hong else 0)

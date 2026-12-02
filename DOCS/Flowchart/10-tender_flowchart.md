@@ -126,10 +126,14 @@ Sơ đồ gồm 11 phần (0–10): luồng tổng, kiểm kê, chạy lại khi
                   (d) DWG trùng tờ PDF cùng ngày issue → Bản cũ/Trùng
                   thứ tự cũ→mới: số đợt (≠ 999) → ngày (đợt / yymmdd_ thư mục / Ngày issue) → batch N; (gốc) = 999
                   không xếp được → không gán, Cờ "XEM: Cấu trúc …"; không đè Ngoài scope của luật
-   L2 Luật chung  Mail .msg > Scope `pvcv` > Làm rõ TCQ > Tham khảo/Ngoài scope (regex vai_tro_doan, P3 chuyển ra file luật)
-   Thứ tự thắng: Cấu hình > Luật riêng (P3) > Cấu trúc > Luật chung > Trang 1 (P4)
+   L2 Luật ..... luật là DỮ LIỆU: riêng = _data\luat_vaitro.local.json (LLM/phiên dự án ghi), chung = _MASTER\kiemke\luat_vaitro.json
+                 (chỉ luật trang_thai duyet). dk = AND đặc trưng (ten_file, duong_dan, trong_zip, duong_dan_day_du, thu_muc, loai,
+                 so_bv, dot, co_so_bv, dwg_co_pdf, co_pdf_cung_ten); regex không phân biệt hoa thường; khong = phủ định;
+                 uu_tien lớn thắng; co = cờ luật. Luật hỏng → XEM, bỏ qua. Không còn regex vai trò trong code (vai_tro_doan đã bỏ).
+   Thứ tự thắng: Cấu hình > Luật riêng > Cấu trúc > Luật chung > Trang 1 (P4)
    lớp thấp nói vai trò khác → Cờ "XEM: <lớp> nói <vai trò>"
-   Đặc trưng DWG có PDF (thư mục CAD ↔ PDF, dwg_co_pdf) đã có, CHƯA thành luật (chờ P3 duyệt)
+   luật chung thắng ở dự án chưa `kiemke --da-xem-luat` → Cờ "Luật chưa duyệt"
+        ├─► _luat_thongke.json: trung / bi_sua từng luật chung (vai trò cuối LLM/user khác luật = bị sửa)
         │
         ├─► FILE_INDEX.kiemke-tool.json
         ├─► _chuky.json
@@ -140,6 +144,33 @@ Sơ đồ gồm 11 phần (0–10): luồng tổng, kiểm kê, chạy lại khi
 ```
 
 Subagent bước 1 gán `Vai trò` cho file còn trống, đọc mail từng đợt, ghi `README.md` của `10_TENDER`.
+
+**Luật vai trò CHUNG / RIÊNG — đề xuất và duyệt trong chat (plan mục 1, 1b):**
+
+```
+ kiemke <GOC> --de-xuat-luat (MÁY) ── dòng LLM/user mà máy chưa ra đúng
+        │   _loc → luật từ cột (Đường dẫn → duong_dan, Trong zip → trong_zip …)
+        │   dòng ID → gom theo (vai trò, loại) / thư mục; dòng lẻ chỉ lấy khi khớp từ vựng chung
+        │   khớp từ vựng chung cùng vai trò (_MASTER\kiemke\tu_vung.json) → luật DẠNG CHUNG của từ vựng (vd render → Tham khảo)
+        ▼
+ Máy xếp CHUNG / RIÊNG
+   RIÊNG: tên dự án · thư mục đợt (1.261006_ / 261027_) · ^ neo vào tên cụ thể · số ≥ 3 chữ số / ngày · mã khối/tầng (l1, b05)
+          · từ không thuộc từ vựng và chỉ có ở < 2 dự án của kiemke_mau  (mặc định an toàn)
+   CHUNG: còn lại · luật đã có trong kho không đề xuất lại · mỗi luật kèm số file trúng / đúng / SAI ở dự án này
+        │──► _data\_luat_de_xuat.json
+        ▼
+ kiemke <GOC> --luat-cho-duyet [--ca-rieng] (MÁY) ── bảng đánh số + luật kho bị sửa ngược nhiều (_thongke_gop.json)
+        ▼
+ Người quản lý trả lời trong chat (NGƯỜI): "duyệt 1,3 · sửa 2 thành … · bỏ 4"
+        ▼  model chỉ chạy khi có số rõ ràng
+ --duyet-luat-chung 1,3 · --sua-luat 2 "<rx>" · --bo-luat 4 · --ha-luat 5 (MÁY, chỉ máy người quản lý)
+        ├─► _MASTER\kiemke\luat_vaitro.json (id ổn định, ngay_duyet, duyet_qua = chat, tu_du_an); bản cũ → _lichsu\
+        ├─► tu_vung.json thêm từ của luật vừa duyệt (từ vựng chỉ lớn lên khi duyệt)
+        └─► chạy lại kiemke trên dự án; kiemthu phải xanh
+
+ tool\gop_luat.py (người quản lý): _ACTIVE\*\10_TENDER\_data\_luat_thongke.json → _MASTER\kiemke\_thongke_gop.json
+   bi_sua ≥ 2 và > 30% trung → --luat-cho-duyet liệt kê để hạ (cờ XEM) / sửa / giữ
+```
 
 **Ghép vai trò (cổng L6, plan `DOCS\PLAN_KIEMKE-LOC-NHIEU-LOP_2026-12-01.md`):**
 

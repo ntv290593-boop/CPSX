@@ -7,9 +7,13 @@
 1. Đọc `<GOC>\10_TENDER\README.md`. Tool `kiemke` đã chạy (điều phối chạy). Xem kết quả:
    - `py -I "<TOOL>" loc <GOC> FILE_INDEX "Vai trò=" --cot ID,Đường dẫn,Trong zip --max 400` — file chưa có vai trò.
    - Thư mục trong khóa `bo_thu_muc` (`_data\_cauhinh.json`) không được quét, không có trong FILE_INDEX. Thấy thư mục lạ không phải hồ sơ thầu (form, file học, dữ liệu dự án khác) → hỏi user, không tự thêm. Tool in `XEM: bo_thu_muc …` → báo user.
-   - Tool đã gán theo lớp (cột `Nguồn vai trò`): **Cấu hình** (file boq → Chính, tcq/takenote → Làm rõ), **Cấu trúc** (trùng nội dung với file đợt trước → Bản cũ/Trùng, giữ bản đầu; cùng Số BV ở nhiều đợt/batch → bản mới Bổ sung/Thay thế + `Thay thế cho`, bản cũ Bản cũ/Trùng; file Làm rõ cùng tên chuẩn ở nhiều đợt → bản mới nhất / bản trong `_cauhinh` giữ Làm rõ, còn lại Bản cũ/Trùng; DWG trùng PDF cùng ngày issue), **Luật chung** (Mail .msg, Scope `PVCV`, Làm rõ TCQ, Tham khảo as-built/schedule/nội quy/annex, Ngoài scope zip MEP/LIGHTING). `Cờ vai trò` = `XEM: …` là chỗ máy không chắc (không xếp được đợt nào trước, lớp khác nói vai trò khác) → xem kỹ trước khi giữ. Đoán sai → ghi đè; chỉ ghi file máy để trống hoặc gán sai.
+   - Tool đã gán theo lớp (cột `Nguồn vai trò`): **Cấu hình** (file boq → Chính, tcq/takenote → Làm rõ), **Cấu trúc** (trùng nội dung với file đợt trước → Bản cũ/Trùng, giữ bản đầu; cùng Số BV ở nhiều đợt/batch → bản mới Bổ sung/Thay thế + `Thay thế cho`, bản cũ Bản cũ/Trùng; file Làm rõ cùng tên chuẩn ở nhiều đợt → bản mới nhất / bản trong `_cauhinh` giữ Làm rõ, còn lại Bản cũ/Trùng; DWG trùng PDF cùng ngày issue), **Luật chung** (kho `_MASTER\kiemke\luat_vaitro.json`; vd Mail .msg, Scope PVCV / phạm vi công việc, Làm rõ TCQ, Tham khảo as-built/tiến độ/nội quy, Ngoài scope zip MEP/LIGHTING và mẫu hợp đồng specimen, DWG có PDF → Bản cũ/Trùng). `Cờ vai trò` = `XEM: …` là chỗ máy không chắc (không xếp được đợt nào trước, lớp khác nói vai trò khác) → xem kỹ trước khi giữ. Đoán sai → ghi đè; chỉ ghi file máy để trống hoặc gán sai.
 2. Đọc **mail của từng đợt** (`py -I "<TOOL>" mail "<file.msg>"`) — mail nói đợt đó gửi gì, thay gì, link nào chưa đính kèm.
-3. Gán `Vai trò` cho mọi file, ưu tiên dòng `_loc` theo thư mục:
+3. Gán `Vai trò` cho file máy để trống hoặc gán sai (L5), ưu tiên dòng `_loc` theo thư mục. Cách lọc dùng lại được cho chính dự án này ở đợt sau (tên thư mục, mã dự án, tên tư vấn) → ghi thành **luật riêng** trong `_data\luat_vaitro.local.json` thay vì `_loc`:
+   ```json
+   {"luat": [{"id": "rieng-batch-duyet", "vai_tro": "Chính", "dk": [{"dac_trung": "duong_dan", "rx": "Approved with comment - Batch \\d+/"}], "uu_tien": 50}]}
+   ```
+   Luật riêng đứng trên cấu trúc (L3) và luật chung. **Không** sửa `_MASTER\kiemke` (kho chung, người quản lý duyệt). Xong bước chạy `kiemke <GOC> --de-xuat-luat` để máy gom luật đề xuất; báo số luật CHUNG đề xuất trong kết quả (người quản lý duyệt sau). Dòng ghi tay:
    ```json
    {"_loc": {"Trong zip": "/PDF/"}, "Vai trò": "Chính"}
    {"_loc": {"Đường dẫn": "^6\\.261016_TCQ04/20261015_Carpet"}, "Vai trò": "Bổ sung/Thay thế", "Thay thế cho": "Thảm trong bộ FF&E 20260605", "Ghi chú": "TCQ04"}
