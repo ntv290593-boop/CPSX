@@ -114,8 +114,22 @@ Sơ đồ gồm 11 phần (0–10): luồng tổng, kiểm kê, chạy lại khi
  Mục bo_thu_muc không khớp thư mục nào → XEM (có thể gõ sai tên)
         │
         ▼
- Gán ID (file cũ giữ ID) · đợt · số BV · đoán vai trò
-   (Mail > Scope: `pvcv` trong tên file > Làm rõ > Tham khảo/Ngoài scope)
+ Gán ID (file cũ giữ ID) · đợt · số BV
+        │
+        ▼
+ Vai trò máy (gan_vai_tro_may) — chạy đủ các lớp cho mọi file, lớp cao thắng:
+   L1 Cấu hình .. file boq → Chính · tcq / takenote → Làm rõ
+   L3 Cấu trúc .. (a) trùng nội dung (md5; có file trong zip → CRC32, file đĩa tự tính) ở ĐỢT KHÁC → bản sau = Bản cũ/Trùng, giữ bản đầu
+                  (b) cùng Số BV + cùng loại ở nhiều đợt/batch → mới = Bổ sung/Thay thế (+ Thay thế cho), cũ = Bản cũ/Trùng
+                  (c) file Làm rõ cùng tên chuẩn (NFC, thường, bỏ hậu tố updated/final/rev../r1/v2 có dấu tách) → mốc _cauhinh
+                      hoặc bản mới nhất giữ Làm rõ (+ Thay thế cho), còn lại Bản cũ/Trùng
+                  (d) DWG trùng tờ PDF cùng ngày issue → Bản cũ/Trùng
+                  thứ tự cũ→mới: số đợt (≠ 999) → ngày (đợt / yymmdd_ thư mục / Ngày issue) → batch N; (gốc) = 999
+                  không xếp được → không gán, Cờ "XEM: Cấu trúc …"; không đè Ngoài scope của luật
+   L2 Luật chung  Mail .msg > Scope `pvcv` > Làm rõ TCQ > Tham khảo/Ngoài scope (regex vai_tro_doan, P3 chuyển ra file luật)
+   Thứ tự thắng: Cấu hình > Luật riêng (P3) > Cấu trúc > Luật chung > Trang 1 (P4)
+   lớp thấp nói vai trò khác → Cờ "XEM: <lớp> nói <vai trò>"
+   Đặc trưng DWG có PDF (thư mục CAD ↔ PDF, dwg_co_pdf) đã có, CHƯA thành luật (chờ P3 duyệt)
         │
         ├─► FILE_INDEX.kiemke-tool.json
         ├─► _chuky.json

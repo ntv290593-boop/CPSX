@@ -1,0 +1,361 @@
+{
+"cfg": {
+"boq": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/20261107 GBIA-VVIP-INT-ID WORK-BOQ - FINAL.xlsx",
+"du_an": "GBIA_VVIP",
+"dwg_regex": "(?<![0-9])(FUR-\\d{4})(?![0-9])",
+"mau": "cdt_song_ngu"
+},
+"rows": [
+{
+"ID": "F0001",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/20261107 GBIA-VVIP-INT-ID WORK-BOQ - FINAL.xlsx",
+"Loại": "xlsx",
+"Ngày issue": "2026-11-07",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0002",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/260413_GBIA_BD100 (2).pdf",
+"Loại": "pdf",
+"Ngày issue": "2026-04-13",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0003",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/GBIA-Falcon-MAR-Material status (26.10.2026)-ok.xlsx",
+"Loại": "xlsx",
+"Ngày issue": "2026-11-14",
+"Vai trò cuối": "Tham khảo"
+},
+{
+"ID": "F0004",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0003.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0003",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0005",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0004.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0004",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0006",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0005.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0005",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0007",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0006.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0006",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Bản cũ/Trùng"
+},
+{
+"ID": "F0008",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0007.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0007",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Bản cũ/Trùng"
+},
+{
+"ID": "F0009",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0010.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0010",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0010",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0011.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0011",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0011",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261021 Approved with comment - Batch 1/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0012.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0012",
+"Ngày issue": "2026-10-21",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0012",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0001/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0001.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0001",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0013",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0002/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0002.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0002",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0014",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0006 (1+2)/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0006.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0006",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Bổ sung/Thay thế",
+"Thay thế cho cuối": "F0007 FUR-0006 Batch 1 (21/10/2026)"
+},
+{
+"ID": "F0015",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0007/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0007.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0007",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Bổ sung/Thay thế",
+"Thay thế cho cuối": "F0008 FUR-0007 Batch 1 (21/10/2026)"
+},
+{
+"ID": "F0016",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0008/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0008.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0008",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0017",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0009/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0009.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0009",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0018",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0013/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0013.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0013",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0019",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0014/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0014.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0014",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0020",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0015/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0015.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0015",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0021",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0016/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0016.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0016",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0022",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0017/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0017.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0017",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+},
+{
+"ID": "F0023",
+"Đợt": "01. HSMT_20261114",
+"Đường dẫn": "01. HSMT_20261114/VVIP_NỘI THẤT LIỀN TƯỜNG/1.  Approved with comment_selected_2026-11-12_01-46-37pm/20261028 Approved with comment - Batch 2/FUR 0018/GBIA1.1-FDA-SHD-B05-LV1-DWG-FUR-0018.pdf",
+"Loại": "pdf",
+"Số BV": "FUR-0018",
+"Ngày issue": "2026-10-28",
+"Vai trò cuối": "Chính"
+}
+],
+"llm": [
+{
+"_loc": {
+"Đường dẫn": "Approved with comment - Batch 1/"
+},
+"Vai trò": "Chính",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"_loc": {
+"Đường dẫn": "Approved with comment - Batch 2/"
+},
+"Vai trò": "Chính",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"ID": "F0001",
+"Vai trò": "Chính",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"ID": "F0002",
+"Vai trò": "Chính",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"ID": "F0003",
+"Vai trò": "Tham khảo",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"ID": "F0007",
+"Vai trò": "Bản cũ/Trùng",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"ID": "F0008",
+"Vai trò": "Bản cũ/Trùng",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"ID": "F0014",
+"Vai trò": "Bổ sung/Thay thế",
+"_file": "FILE_INDEX.kiemke.json"
+},
+{
+"ID": "F0015",
+"Vai trò": "Bổ sung/Thay thế",
+"_file": "FILE_INDEX.kiemke.json"
+}
+],
+"ck": {
+"F0001": {
+"size": 9557404,
+"md5": "a8c70307e29119ef95b59b727a5160a3"
+},
+"F0002": {
+"size": 28951491,
+"md5": "d8742a29cc708cca1f7461b7cdbe35ca"
+},
+"F0003": {
+"size": 107613851,
+"md5": "d70a6bf54acbd4f156afe46851dd144c"
+},
+"F0004": {
+"size": 8814216,
+"md5": "003e53f74ceb1fac7bdb8e79d8543267"
+},
+"F0005": {
+"size": 1407316,
+"md5": "cca5735dd90e35adfacfa472e68789e8"
+},
+"F0006": {
+"size": 4065834,
+"md5": "96b5d9325e25dbcfdd9ccd085680e306"
+},
+"F0007": {
+"size": 9044701,
+"md5": "de512df3335bde7976a959c2b0403ea4"
+},
+"F0008": {
+"size": 3095944,
+"md5": "58b275918a0a607f48722bdc51da1125"
+},
+"F0009": {
+"size": 10485587,
+"md5": "268c5662626da24ce45c3c4ce2a0e33b"
+},
+"F0010": {
+"size": 12890880,
+"md5": "6e2ed16459167ef38d9ffe6f012bcb39"
+},
+"F0011": {
+"size": 2310872,
+"md5": "e20780086dafb7f489ffe8b7cf2b3b3d"
+},
+"F0012": {
+"size": 6479021,
+"md5": "915c44658f3f9073b840fec0bfd741c5"
+},
+"F0013": {
+"size": 8462991,
+"md5": "63f5fca2cf7bca5d867cf2b44b60f50c"
+},
+"F0014": {
+"size": 12494390,
+"md5": "b88089e2a3e703307231c5aa9ddba312"
+},
+"F0015": {
+"size": 5434769,
+"md5": "a1fabbc12c8753d64269ac93af7d11d5"
+},
+"F0016": {
+"size": 14780747,
+"md5": "2eacbe4b32a9567614dac923acb18266"
+},
+"F0017": {
+"size": 9858013,
+"md5": "4fbfe0d7bdf822476e227776434536b3"
+},
+"F0018": {
+"size": 1152121,
+"md5": "417c70b7af60196e3693574ee4fda8e1"
+},
+"F0019": {
+"size": 22608533,
+"md5": "7427925fcd30e46d25f02d9bf07ebc25"
+},
+"F0020": {
+"size": 7032207,
+"md5": "835ff83ecd38edb8df03def2bb8cf2a0"
+},
+"F0021": {
+"size": 1121607,
+"md5": "78a33ee2c80cc6b95a3d3a2ef525490d"
+},
+"F0022": {
+"size": 1325319,
+"md5": "02b2344b6d0ce73874516143c9e7b191"
+},
+"F0023": {
+"size": 3989009,
+"md5": "9cfa7e3f59710ccaf81de7ac605aed75"
+}
+}
+}

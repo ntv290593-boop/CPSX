@@ -19,7 +19,7 @@ Khác `01-scan`: quét **toàn gói**, gắn nhãn chứ không bỏ dòng; `Ph�
 ## 1. Các bước
 | # | Bước | Tool chạy trước | Hướng dẫn | Ai làm | Sau bước |
 |---|---|---|---|---|---|
-| 1 | kiemke | `kiemke` | `buoc/1-kiemke.md` | 1 subagent | — (xong bước → chạy `trang`: đọc chữ mọi trang PDF có vai trò dùng được, chỉ file mới/đổi; PDF chưa có vai trò **không** được đọc, nên `trang` luôn chạy sau bước 1) |
+| 1 | kiemke | `kiemke` (máy gán vai trò theo lớp: cấu hình, cấu trúc bộ hồ sơ, luật; LLM chỉ ghi file còn trống / gán sai) | `buoc/1-kiemke.md` | 1 subagent | — (xong bước → chạy `trang`: đọc chữ mọi trang PDF có vai trò dùng được, chỉ file mới/đổi; PDF chưa có vai trò **không** được đọc, nên `trang` luôn chạy sau bước 1) |
 | 2 | boq | `boq` | `buoc/2-boq.md` | 1 subagent | 1 |
 | 2b | phanloai | `phanloai` | `buoc/2b-phanloai.md`, chỉ khi còn dòng `Chờ LLM` | 1 subagent; xong chạy lại `phanloai` | 2 |
 | 3 | tcq | `tcq` | `buoc/3-tcq.md` | ≤ 3 subagent song song, chia theo đợt TCQ (vd 01–03 / 04–05 / 06–07); file `TCQ_LOG.tcq-<n>.json` | 1, 2 |

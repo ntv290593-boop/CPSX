@@ -622,6 +622,263 @@ def vai_tro_doan(rel, inner, ext):
     return None
 
 
+# ---------------------------------------------------------------- kiemke: vai trò file nhiều lớp (plan DOCS\PLAN_KIEMKE-LOC-NHIEU-LOP_2026-12-01.md)
+LOP_VT = ("Cấu hình", "Luật riêng", "Cấu trúc", "Luật chung", "Trang 1")  # lớp MÁY, ưu tiên giảm dần; User > LLM đứng trên, ghép ở merge
+RX_BATCH = re.compile(r"(?<![a-z0-9])batch[\s_-]*(\d+)", re.I)  # không dùng \b: '20261028_Batch 2' có _ ngay trước
+RX_HAU_TO = re.compile(r"[-_ .]+(updated?|final|rev(?:[-_. ]+\w+|\d+)|r\d+|v\d+)$", re.I)  # bắt buộc dấu tách: floor1, preview, _review giữ nguyên
+
+
+def ten_chuan(ten):
+    """Tên chuẩn để nối 1 file Làm rõ qua nhiều đợt: NFC, chữ thường, bỏ 1 hậu tố phiên bản ngay trước đuôi; giữ số (tcq.05 ≠ tcq.01) và đuôi."""
+    goc, duoi = os.path.splitext(unicodedata.normalize("NFC", ten).lower())
+    return RX_HAU_TO.sub("", goc) + duoi
+
+
+def khoa_l3(r):
+    """Khóa xếp cũ→mới của L3: (stt đợt, ngày, batch). stt 999 = không biết; (gốc) (dot_of trả 0) cũng là 999 — CHỈ ở đây,
+    không sửa dot_of. Ngày: ngày của đợt, rồi tiền tố yymmdd_ của thư mục, rồi Ngày issue."""
+    rel, inner = s(r.get("Đường dẫn")), s(r.get("Trong zip"))
+    _, ngay, stt = dot_of(rel)
+    stt = 999 if stt == 0 else stt
+    for part in ((rel + "/" + inner) if inner else rel).split("/")[:-1]:  # chỉ thư mục (và tên zip), không lấy tên file
+        if ngay:
+            break
+        m = re.match(r"^(\d{2})(\d{2})(\d{2})_", part)
+        ngay = ymd("20" + m.group(1), m.group(2), m.group(3)) if m else None
+    m = RX_BATCH.search(rel + "/" + inner)
+    return stt, ngay or s(r.get("Ngày issue")) or None, int(m.group(1)) if m else None
+
+
+def so_l3(a, b):
+    """-1: a cũ hơn b · 1: a mới hơn · 0: không xếp được (bằng nhau ở cả 3 tiêu chí). Thứ tự: số đợt (khi ≠ 999) → ngày → batch."""
+    if a[0] != b[0] and 999 not in (a[0], b[0]):
+        return -1 if a[0] < b[0] else 1
+    if a[1] and b[1] and a[1] != b[1]:
+        return -1 if a[1] < b[1] else 1
+    if a[2] is not None and b[2] is not None and a[2] != b[2]:
+        return -1 if a[2] < b[2] else 1
+    return 0
+
+
+def _vi_tri(r):
+    """Chỗ của file trong bộ hồ sơ: đợt + batch. Khác chỗ mới so cũ/mới."""
+    return s(r.get("Đợt")), khoa_l3(r)[2]
+
+
+def _xep(rs):
+    """-> (danh sách cũ→mới, xếp được hết không). so_l3 là thứ tự từng phần (tiêu chí đổi theo cặp, có thể vòng) nên không dùng sort:
+    lần lượt lấy file không mới hơn file nào còn lại (ưu tiên file cũ hơn ít nhất 1 file, rồi ID). Xếp được = mọi cặp khác chỗ
+    đúng chiều cũ→mới trong danh sách (bắt cả cặp không so được lẫn vòng a<b<c<a)."""
+    k = {r["ID"]: khoa_l3(r) for r in rs}
+    con, ds = sorted(rs, key=lambda r: r["ID"]), []
+    while con:
+        ung = [x for x in con if all(so_l3(k[x["ID"]], k[y["ID"]]) != 1 for y in con if y is not x)] or con
+        x = next((x for x in ung if any(so_l3(k[x["ID"]], k[y["ID"]]) == -1 for y in con if y is not x)), ung[0])
+        ds.append(x)
+        con.remove(x)
+    ok = all(so_l3(k[a["ID"]], k[b["ID"]]) == -1 for i, a in enumerate(ds) for b in ds[i + 1:] if _vi_tri(a) != _vi_tri(b))
+    return ds, ok
+
+
+def l1_cau_hinh(rows, cfg):
+    """L1: file boq / tcq / takenote trong _cauhinh → Chính / Làm rõ."""
+    vt = {"boq": "Chính", "tcq": "Làm rõ", "takenote": "Làm rõ"}
+    duong = {s(cfg.get(k)).replace("\\", "/"): v for k, v in vt.items() if s(cfg.get(k))}
+    return {r["ID"]: (duong[r["Đường dẫn"]], {"Ghi chú": "file trong _cauhinh"}) for r in rows
+            if not r.get("Trong zip") and r["Đường dẫn"] in duong}
+
+
+def _khoa_noi_dung(nhom, ck, crc_dia):
+    """Khóa nội dung trong 1 nhóm cùng size: toàn file đĩa → md5; có file trong zip → CRC32 (file đĩa tính CRC, không đọc lại zip)."""
+    tat_ca_md5 = all("md5" in ck.get(r["ID"], {}) for r in nhom)
+    out = {}
+    for r in nhom:
+        c = ck.get(r["ID"], {})
+        if tat_ca_md5:
+            out[r["ID"]] = ("md5", c["md5"])
+        elif "crc" in c:
+            out[r["ID"]] = ("crc", c["crc"])
+        else:
+            crc = crc_dia(r) if crc_dia else None
+            out[r["ID"]] = ("crc", crc) if crc is not None else ("id", r["ID"])
+    return out
+
+
+def l3_cau_truc(rows, ck, cfg, l1, l2, crc_dia=None):
+    """L3 cấu trúc bộ hồ sơ -> {fid: (vai trò | None, {Thay thế cho, Ghi chú, co})}. Thứ tự: trùng nội dung khác đợt (giữ bản đầu) →
+    chuỗi Số BV / tên chuẩn (chỉ file nội dung khác nhau, mới nhất giữ, cũ = Bản cũ/Trùng) → DWG trùng PDF cùng ngày issue.
+    Không đè Ngoài scope của luật. Không xếp được cũ/mới → không gán, Cờ XEM."""
+    out = {}
+    ngoai = {f for f, (v, _) in l2.items() if v == "Ngoài scope"}
+    by = {r["ID"]: r for r in rows}
+
+    def ghi(fid, vt, **x):
+        if fid not in ngoai and fid not in out:
+            out[fid] = (vt, {k: v for k, v in x.items() if v})
+
+    # (a) trùng nội dung khác đợt
+    theo_size = defaultdict(list)
+    for r in rows:
+        sz = ck.get(r["ID"], {}).get("size")
+        if sz:
+            theo_size[sz].append(r)
+    for nhom in theo_size.values():
+        if len(nhom) < 2 or len({s(r.get("Đợt")) for r in nhom}) < 2:
+            continue
+        kh = _khoa_noi_dung(nhom, ck, crc_dia)
+        cung = defaultdict(list)
+        for r in nhom:
+            cung[kh[r["ID"]]].append(r)
+        for rs in cung.values():
+            if len({s(r.get("Đợt")) for r in rs}) < 2:
+                continue
+            ds, _ = _xep(rs)
+            dau = ds[0]  # file không mới hơn file nào, ưu tiên file cũ hơn ít nhất 1 file
+            if not any(so_l3(khoa_l3(dau), khoa_l3(r)) == -1 for r in ds if s(r.get("Đợt")) != s(dau.get("Đợt"))):
+                ghi(dau["ID"], None, co="XEM: Cấu trúc: trùng nội dung file đợt khác nhưng không xếp được đợt nào trước")
+            for r in ds:
+                if r is dau or s(r.get("Đợt")) == s(dau.get("Đợt")) or r["ID"] in l1:
+                    continue  # trùng cùng đợt (vd Preamble ở 2 phase) là đúng cả 2; file chọn trong _cauhinh là mốc, không gọi là bản trùng
+                if so_l3(khoa_l3(dau), khoa_l3(r)) == -1:
+                    ghi(r["ID"], "Bản cũ/Trùng", **{"Ghi chú": f"Trùng nội dung {dau['ID']} ({s(dau.get('Đợt'))}), giữ bản đầu"})
+                else:
+                    ghi(r["ID"], None, co=f"XEM: Cấu trúc: trùng nội dung {dau['ID']} nhưng không xếp được đợt nào trước")
+    da = set(out)
+
+    def chuoi(nhom, ly_do, moc=None):
+        nhom = [r for r in nhom if r["ID"] not in da and r["ID"] not in ngoai]
+        if len({_vi_tri(r) for r in nhom}) < 2:
+            return
+        ds, ok = _xep(nhom)
+        if moc is None:
+            if not ok:
+                for r in nhom:
+                    ghi(r["ID"], None, co=f"XEM: Cấu trúc: {ly_do} ở nhiều đợt/batch nhưng không xếp được cũ/mới")
+                return
+            moi = [r for r in ds if _vi_tri(r) == _vi_tri(ds[-1])]
+        else:
+            moi = [moc]
+        cu = [r for r in ds if r not in moi]
+        if not cu:
+            return
+        vt_moi = "Làm rõ" if ly_do.startswith("tên") else "Bổ sung/Thay thế"
+        co_moc = None
+        if moc is not None and (not ok or any(so_l3(khoa_l3(moc), khoa_l3(r)) != 1 for r in cu if _vi_tri(r) != _vi_tri(moc))):
+            co_moc = "XEM: Cấu trúc: file trong _cauhinh không chắc là bản mới nhất của chuỗi"
+        for r in moi:
+            ghi(r["ID"], vt_moi, **{"Thay thế cho": ", ".join(x["ID"] for x in cu), "Ghi chú": f"Bản mới nhất ({ly_do})", "co": co_moc})
+        for r in cu:
+            ghi(r["ID"], "Bản cũ/Trùng", **{"Ghi chú": f"Bị {', '.join(x['ID'] for x in moi)} thay ({ly_do})"})
+
+    # (b) cùng Số BV ở nhiều đợt/batch (cùng loại file)
+    theo_bv = defaultdict(list)
+    for r in rows:
+        if s(r.get("Số BV")):
+            theo_bv[(s(r["Số BV"]), s(r.get("Loại")))].append(r)
+    for (bv, _), nhom in theo_bv.items():
+        if len(nhom) > 1:
+            chuoi(nhom, f"Số BV {bv}")
+    # (c) chuỗi Làm rõ cùng tên chuẩn; mốc = file tcq/takenote của _cauhinh nếu có trong chuỗi
+    lam_ro = {f for f, (v, _) in list(l1.items()) + list(l2.items()) if v == "Làm rõ"}
+    moc_cfg = {f for f, (v, _) in l1.items() if v == "Làm rõ"}
+    theo_ten = defaultdict(list)
+    for r in rows:
+        if r["ID"] in lam_ro:
+            theo_ten[ten_chuan(os.path.basename(r.get("Trong zip") or r["Đường dẫn"]))].append(r)
+    for ten, nhom in theo_ten.items():
+        if len(nhom) > 1:
+            moc = [r for r in nhom if r["ID"] in moc_cfg]
+            chuoi(nhom, f"tên chuẩn {ten}", moc[0] if len(moc) == 1 else None)
+    # (d) DWG trùng tờ PDF cùng ngày issue
+    pdf_set = {(s(r["Số BV"]), s(r.get("Ngày issue")) or None) for r in rows if s(r.get("Loại")) == "pdf" and s(r.get("Số BV"))}
+    for r in rows:
+        if s(r.get("Loại")) == "dwg" and s(r.get("Số BV")) and (s(r["Số BV"]), s(r.get("Ngày issue")) or None) in pdf_set:
+            ghi(r["ID"], "Bản cũ/Trùng", **{"Ghi chú": "DWG trùng tờ PDF cùng ngày issue"})
+    return out
+
+
+TU_BO_TEN_DWG = {"cad", "dwg", "pdf", "rev", "can", "căn"}  # chữ không mang tên bộ bản vẽ khi so thư mục CAD ↔ PDF (căn = căn hộ)
+RX_CAD = re.compile(r"(?<![a-z])(cad|dwg)(?![a-z])", re.I)
+RX_THU_MUC_PDF = re.compile(r"(?<![a-z])pdf(?![a-z])", re.I)
+
+
+def tok_ten(t):
+    """Từ của 1 tên thư mục/file để so bộ CAD ↔ PDF: NFC, chữ thường, bỏ chữ chung, rev/r/v + số, số 1–2 chữ số."""
+    return {x for x in re.split(r"[^0-9a-zà-ỹđ]+", unicodedata.normalize("NFC", t).lower())
+            if x and x not in TU_BO_TEN_DWG and not re.fullmatch(r"rev\d*|r\d+|v\d+|\d{1,2}", x)}
+
+
+def dwg_co_pdf(rows):
+    """Đặc trưng (MÁY, plan mục 10): DWG có bộ PDF tương ứng -> {fid DWG}. Đi từ thư mục chứa DWG lên (không tính thư mục đợt), dừng ở cấp đầu tiên khớp:
+    A thư mục tên CAD/DWG có thư mục anh em tên PDF chứa PDF (…/CAD/ ↔ …/PDF/);
+    B từ của tên thư mục ⊆ từ của tên 1 PDF nằm cạnh thư mục đó (CAD_BUILT-IN&DOOR-REV.00 ↔ 1BR_BUILT-IN&DOOR.pdf);
+    C từ của tên thư mục = từ của tên 1 PDF bất kỳ trong bộ hồ sơ (BLANCA CITY-TYPE 1A/ ↔ BLANCA CITY-TYPE 1A.pdf ở đợt khác)."""
+    duong = lambda r: (r["Đường dẫn"] + ("/" + r["Trong zip"] if s(r.get("Trong zip")) else "")).split("/")
+    pdfs = [duong(r) for r in rows if s(r.get("Loại")) == "pdf"]
+    ten_pdf = {frozenset(tok_ten(os.path.splitext(x[-1])[0])) for x in pdfs}
+    theo_cha = defaultdict(list)
+    for x in pdfs:
+        for i in range(1, len(x)):
+            theo_cha[tuple(x[:i])].append(x)
+    out = set()
+    for r in rows:
+        if s(r.get("Loại")) != "dwg":
+            continue
+        P = duong(r)
+        for i in range(len(P) - 2, 0, -1):
+            D, tD = P[i], tok_ten(P[i])
+            anh_em = [x for x in theo_cha.get(tuple(P[:i]), []) if x[i] != D]
+            if (RX_CAD.search(D) and any(len(x) > i + 1 and RX_THU_MUC_PDF.search(x[i]) for x in anh_em)) \
+                    or (tD and any(len(x) == i + 1 and tD <= tok_ten(os.path.splitext(x[i])[0]) for x in anh_em)) \
+                    or (tD and frozenset(tD) in ten_pdf):
+                out.add(r["ID"])
+                break
+    return out
+
+
+def l2_doan(rows):
+    """L2 chung (tạm, tới P3 chuyển sang _MASTER\\kiemke\\luat_vaitro.json): regex của vai_tro_doan."""
+    out = {}
+    for r in rows:
+        vt = vai_tro_doan(r["Đường dẫn"], s(r.get("Trong zip")), "." + s(r.get("Loại")))
+        if vt:
+            out[r["ID"]] = (vt, {})
+    return out
+
+
+def gan_vai_tro_may(rows, ck, cfg, crc_dia=None):
+    """Chạy đủ các lớp máy cho mọi file, lấy lớp cao nhất có vai trò (Cấu hình > Luật riêng > Cấu trúc > Luật chung > Trang 1).
+    Lớp thấp hơn nói vai trò khác → Cờ vai trò 'XEM: <lớp> nói <vai trò>'. -> {fid: {Vai trò, Nguồn vai trò, Cờ vai trò, Thay thế cho, Ghi chú}}."""
+    l1 = l1_cau_hinh(rows, cfg)
+    l2c = l2_doan(rows)
+    l3 = l3_cau_truc(rows, ck, cfg, l1, l2c, crc_dia)
+    lop = {"Cấu hình": l1, "Luật riêng": {}, "Cấu trúc": l3, "Luật chung": l2c, "Trang 1": {}}
+    ra = {}
+    for r in rows:
+        fid = r["ID"]
+        co, thang, x = [], None, {}
+        for ten in LOP_VT:
+            if fid not in lop[ten]:
+                continue
+            vt, info = lop[ten][fid]
+            if info.get("co"):
+                co.append(info["co"])
+            if not vt:
+                continue
+            if thang is None:
+                thang, x = (ten, vt), {"Vai trò": vt, "Nguồn vai trò": ten,
+                                       **{k: info[k] for k in ("Thay thế cho", "Ghi chú") if info.get(k)}}
+            elif vt != thang[1]:
+                co.append(f"XEM: {ten} nói {vt}")
+            elif info.get("Thay thế cho") and "Thay thế cho" not in x:  # lớp khác cùng vai trò biết bản bị thay (vd mốc _cauhinh của chuỗi TCQ)
+                x["Thay thế cho"] = info["Thay thế cho"]
+        if co:
+            x["Cờ vai trò"] = "; ".join(dict.fromkeys(co))
+        if x:
+            ra[fid] = x
+    return ra
+
+
 def cmd_kiemke(goc, args=()):
     p = P(goc).need()
     dot_moi = "--dot-moi" in args
@@ -670,11 +927,7 @@ def cmd_kiemke(goc, args=()):
             print(f"Bỏ thư mục (bo_thu_muc): {v}")
         else:
             print(f"XEM: bo_thu_muc {v!r} không có trong thư mục hồ sơ — kiểm lại tên, thư mục định loại có thể đang lọt vào FILE_INDEX")
-    rows, pdf_set = [], set()
-    for rel, inner, ext in items:
-        m = rx_dwg.search(os.path.basename(inner or rel).upper())
-        if m and ext == ".pdf":
-            pdf_set.add((m.group(1), date_in((rel + "/" + inner).split("/"))))
+    rows = []
     for rel, inner, ext in items:
         key = (rel, inner)
         if key in old:
@@ -694,14 +947,26 @@ def cmd_kiemke(goc, args=()):
             r["Số BV"] = m.group(1)
         if di:
             r["Ngày issue"] = di
-        vt = vai_tro_doan(rel, inner, ext)
-        if ext == ".dwg" and m and (m.group(1), di) in pdf_set:
-            vt, r["Ghi chú"] = "Bản cũ/Trùng", "DWG trùng tờ PDF cùng ngày issue"
-        if vt:
-            r["Vai trò"] = vt
         rows.append(r)
-    write_tool(p, "FILE_INDEX", "kiemke", rows)
     ck = {r["ID"]: ck_by_key[(r["Đường dẫn"], r.get("Trong zip", ""))] for r in rows}
+    crc_cache = {}
+
+    def crc_dia(r):  # L3 so file đĩa với file trong zip cùng size: CRC32 file đĩa (không đọc lại zip)
+        if r["ID"] not in crc_cache:
+            c = 0
+            try:
+                with open(doc_file.dai(os.path.join(p.inp, r["Đường dẫn"])), "rb") as fh:
+                    for b in iter(lambda: fh.read(1 << 20), b""):
+                        c = zipfile.crc32(b, c)
+                crc_cache[r["ID"]] = c
+            except OSError:
+                crc_cache[r["ID"]] = None
+        return crc_cache[r["ID"]]
+    may = gan_vai_tro_may(rows, ck, p.cfg, crc_dia)
+    for r in rows:
+        for c, v in may.get(r["ID"], {}).items():
+            r[c] = v if c != "Ghi chú" or not r.get(c) else f"{r[c]}; {v}"
+    write_tool(p, "FILE_INDEX", "kiemke", rows)
     if ck_cu is not None:
         sosanh = lambda a, b: {k: v for k, v in a.items() if k != "mtime"} == {k: v for k, v in b.items() if k != "mtime"}
         bay_gio = datetime.datetime.now()

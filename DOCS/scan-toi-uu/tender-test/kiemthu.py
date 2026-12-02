@@ -3614,6 +3614,194 @@ def kl1_to_mau_o_vai_tro_khi_co_co(tmp):
     assert str(ws.cell(row=2, column=c).fill.fgColor.rgb).endswith(td_mod.MAU_CO), ws.cell(row=2, column=c).fill.fgColor.rgb
     assert ws.cell(row=3, column=c).fill.fill_type is None
 
+def _may_tren_mau(ten):
+    """Chạy các lớp máy trên bộ mẫu kiemke_mau\\<ten>.json (không cần hồ sơ thật) -> (máy, dòng mẫu theo ID)."""
+    td_mod = _nap_tool()[0]
+    m = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kiemke_mau", ten + ".json"), encoding="utf-8"))
+    rows = [{k: v for k, v in r.items() if not k.endswith("cuối")} for r in m["rows"]]
+    return td_mod.gan_vai_tro_may(rows, m["ck"], m["cfg"], crc_dia=lambda r: m["ck"].get(r["ID"], {}).get("crc")), {r["ID"]: r for r in m["rows"]}
+
+
+@kiem("KL2", "mau")
+def kl2_ten_chuan_va_thu_tu(tmp):
+    """P2 (plan mục 2 L3, 4b): tên chuẩn bắt buộc dấu tách, giữ số; (gốc) = 999 chỉ trong L3; cũ→mới: số đợt → ngày → batch."""
+    td_mod = _nap_tool()[0]
+    tc = td_mod.ten_chuan
+    giu = ["floor1.pdf", "floor2.pdf", "preview.pdf", "x_review.pdf", "x_revised.pdf", "lv1.pdf", "tcq.05.pdf", "tcq.01-replied.xlsx"]
+    for t in giu:
+        assert tc(t) == t, (t, tc(t))
+    assert tc("Floor1.PDF") == "floor1.pdf"
+    bo = {"x_Rev-05.pdf": "x.pdf", "A REV.00.pdf": "a.pdf", "b_rev01.xlsx": "b.xlsx", "c_rev_final.pdf": "c.pdf",
+          "tcq.05-replied-updated.pdf": "tcq.05-replied.pdf", "d-final.xlsx": "d.xlsx", "e_v2.pdf": "e.pdf", "f r3.pdf": "f.pdf"}
+    for a, b in bo.items():
+        assert tc(a) == b, (a, tc(a), b)
+    k = td_mod.khoa_l3
+    assert k({"Đường dẫn": "a.xlsx"})[0] == 999 and td_mod.dot_of("a.xlsx")[2] == 0
+    assert k({"Đường dẫn": "3.261010_TCQ01/a.xlsx"})[:2] == (3, "2026-10-10")
+    assert k({"Đường dẫn": "261106_Lan2/x/a.pdf"})[:2] == (999, "2026-11-06")
+    assert k({"Đường dẫn": "01. HSMT/Approved - Batch 2/a.pdf"})[2] == 2
+    so = td_mod.so_l3
+    assert so((3, "2026-10-10", None), (7, "2026-10-01", None)) == -1  # số đợt thắng ngày
+    assert so((999, "2026-10-27", None), (999, "2026-11-06", None)) == -1
+    assert so((1, None, 2), (999, None, 1)) == 1  # stt 999 không so, rơi xuống batch
+    assert so((999, None, None), (3, "2026-10-10", None)) == 0  # (gốc) không ngày: không xếp được
+
+
+def _du_an_l3(tmp):
+    goc = os.path.join(tmp, "DA")
+    inp = os.path.join(goc, "hoso")
+    for rel, nd in [("1.261001_HSMT/boq.xlsx", b"boq"), ("1.261001_HSMT/a.pdf", b"AAA"), ("2.261010_ADD01/a_copy.pdf", b"AAA"),
+                    ("1.261001_HSMT/p1/pre.pdf", b"PRE"), ("1.261001_HSMT/p2/pre.pdf", b"PRE"),
+                    ("1.261001_HSMT/x.pdf", b"XXXX"),
+                    ("1.261001_HSMT/Batch 1/ID-L01-101.pdf", b"b1"), ("1.261001_HSMT/Batch 2/ID-L01-101.pdf", b"b2 moi"),
+                    ("Bo A/ID-L01-102.pdf", b"c1"), ("Bo B/ID-L01-102.pdf", b"c2 khac"),
+                    ("3.261010_TCQ01/P tcq.xlsx", b"t1"), ("4.261015_TCQ02/P tcq.xlsx", b"t22"), ("5.261020_TCQ03/P tcq.xlsx", b"t333"),
+                    ("4.261015_TCQ02/tcq.05-replied.pdf", b"r1"), ("5.261020_TCQ03/tcq.05-replied-updated.pdf", b"r2 moi"),
+                    ("tcq_takenote.xlsx", b"tn moi"), ("3.261010_TCQ01/tcq_takenote.xlsx", b"tn"),
+                    ("1.261001_HSMT/m/hvac/h.pdf", b"HV"), ("2.261010_ADD01/m/hvac/h.pdf", b"HV")]:
+        tao_file(inp, rel, nd)
+    with zipfile.ZipFile(os.path.join(inp, "2.261010_ADD01", "bo.zip"), "w") as z:
+        z.writestr("trong/x2.pdf", b"XXXX")
+    td_ok("init", goc, "--input", "hoso", "--boq", "1.261001_HSMT/boq.xlsx", "--tcq", "5.261020_TCQ03/P tcq.xlsx",
+          "--takenote", "tcq_takenote.xlsx", "--du-an", "T")
+    td_ok("kiemke", goc)
+    rows = doc_index(goc)
+    return {(r["Đường dẫn"] + ("::" + r["Trong zip"] if r.get("Trong zip") else "")): r for r in rows}
+
+
+@kiem("KL2", "mau")
+def kl2_l1_l3_tren_du_an_gia(tmp):
+    """P2: L1 cấu hình; L3 trùng nội dung khác đợt (giữ bản đầu, md5 và đĩa↔zip qua CRC), cùng đợt không đụng; Số BV theo batch;
+    không xếp được → cờ XEM không vai trò; chuỗi tên chuẩn có mốc _cauhinh; không đè Ngoài scope; lớp thấp khác → XEM."""
+    f = _du_an_l3(tmp)
+    vt = lambda k: (f[k].get("Vai trò"), f[k].get("Nguồn vai trò"))
+    assert vt("1.261001_HSMT/boq.xlsx") == ("Chính", "Cấu hình"), f["1.261001_HSMT/boq.xlsx"]
+    assert vt("2.261010_ADD01/a_copy.pdf") == ("Bản cũ/Trùng", "Cấu trúc"), f["2.261010_ADD01/a_copy.pdf"]
+    assert f["1.261001_HSMT/a.pdf"].get("Vai trò") is None, f["1.261001_HSMT/a.pdf"]
+    assert f["1.261001_HSMT/p1/pre.pdf"].get("Vai trò") is None and f["1.261001_HSMT/p2/pre.pdf"].get("Vai trò") is None
+    z = f["2.261010_ADD01/bo.zip::trong/x2.pdf"]
+    assert (z.get("Vai trò"), z.get("Nguồn vai trò")) == ("Bản cũ/Trùng", "Cấu trúc") and f["1.261001_HSMT/x.pdf"]["ID"] in z.get("Ghi chú", ""), z
+    b1, b2 = f["1.261001_HSMT/Batch 1/ID-L01-101.pdf"], f["1.261001_HSMT/Batch 2/ID-L01-101.pdf"]
+    assert (b1.get("Vai trò"), b2.get("Vai trò"), b2.get("Thay thế cho")) == ("Bản cũ/Trùng", "Bổ sung/Thay thế", b1["ID"]), (b1, b2)
+    for k in ("Bo A/ID-L01-102.pdf", "Bo B/ID-L01-102.pdf"):
+        assert f[k].get("Vai trò") is None and f[k].get("Cờ vai trò", "").startswith("XEM"), f[k]
+    t1, t2, t3 = (f[f"{d}/P tcq.xlsx"] for d in ("3.261010_TCQ01", "4.261015_TCQ02", "5.261020_TCQ03"))
+    assert (t3.get("Vai trò"), t3.get("Nguồn vai trò")) == ("Làm rõ", "Cấu hình"), t3
+    assert t3.get("Thay thế cho") == f"{t1['ID']}, {t2['ID']}", t3
+    for t in (t1, t2):
+        assert (t.get("Vai trò"), t.get("Nguồn vai trò")) == ("Bản cũ/Trùng", "Cấu trúc"), t
+        assert t.get("Cờ vai trò") == "XEM: Luật chung nói Làm rõ", t
+    r1, r2 = f["4.261015_TCQ02/tcq.05-replied.pdf"], f["5.261020_TCQ03/tcq.05-replied-updated.pdf"]
+    assert (r1.get("Vai trò"), r2.get("Vai trò"), r2.get("Thay thế cho")) == ("Bản cũ/Trùng", "Làm rõ", r1["ID"]), (r1, r2)
+    n_goc, n_cu = f["tcq_takenote.xlsx"], f["3.261010_TCQ01/tcq_takenote.xlsx"]
+    assert (n_goc.get("Vai trò"), n_cu.get("Vai trò")) == ("Làm rõ", "Bản cũ/Trùng"), (n_goc, n_cu)
+    assert "XEM" in n_goc.get("Cờ vai trò", ""), n_goc  # (gốc) = 999, không ngày: mốc _cauhinh không chắc là mới nhất
+    h2 = f["2.261010_ADD01/m/hvac/h.pdf"]
+    assert (h2.get("Vai trò"), h2.get("Nguồn vai trò")) == ("Ngoài scope", "Luật chung"), h2
+
+
+@kiem("KL2", "mau")
+def kl2_do_tren_mau_gbia_sofitel_blanca(tmp):
+    """P2 đo (plan mục 4b, 'P2 riêng'): GBIA L1+L3 = 5/9 dòng LLM (F0001, F0007, F0008, F0014, F0015);
+    SOFITEL chuỗi tên chuẩn sửa 8/9 lỗi máy cũ (F0607 để L5); Blanca trùng nội dung khác đợt 219 file, đúng hết."""
+    may, mau = _may_tren_mau("GBIA_VVIP")
+    for fid in ("F0001", "F0007", "F0008", "F0014", "F0015"):
+        assert may.get(fid, {}).get("Vai trò") == mau[fid]["Vai trò cuối"], (fid, may.get(fid), mau[fid]["Vai trò cuối"])
+    assert may["F0014"].get("Thay thế cho") == "F0007" and may["F0015"].get("Thay thế cho") == "F0008", (may["F0014"], may["F0015"])
+    sai = {f: (x.get("Vai trò"), mau[f]["Vai trò cuối"]) for f, x in may.items() if x.get("Vai trò") and x["Vai trò"] != mau[f]["Vai trò cuối"]}
+    assert not sai, sai
+    may, mau = _may_tren_mau("SOFITEL")
+    for fid in ("F0610", "F0633", "F1150", "F1162", "F1166", "F1174", "F0634", "F1161"):
+        assert may.get(fid, {}).get("Vai trò") == "Bản cũ/Trùng", (fid, may.get(fid))
+    assert may["F0604"]["Vai trò"] == "Làm rõ" and may["F1165"]["Vai trò"] == "Làm rõ" and may["F1165"].get("Thay thế cho") == "F1161"
+    assert may["F0002"]["Vai trò"] == "Làm rõ" and "XEM" in may["F0002"].get("Cờ vai trò", ""), may["F0002"]
+    assert may.get("F0607", {}).get("Vai trò") != "Bản cũ/Trùng"  # gộp vào TCQ gộp: không có tên chung → L5
+    may, mau = _may_tren_mau("Blanca_City")
+    l3 = {f for f, x in may.items() if x.get("Nguồn vai trò") == "Cấu trúc"}
+    assert len(l3) == 219, len(l3)
+    assert all(mau[f]["Vai trò cuối"] == "Bản cũ/Trùng" for f in l3), [f for f in l3 if mau[f]["Vai trò cuối"] != "Bản cũ/Trùng"][:5]
+
+
+@kiem("KL2", "mau")
+def kl2_dac_trung_dwg_co_pdf(tmp):
+    """P2 đo (plan mục 10): đặc trưng thư mục CAD ↔ PDF. Giả: 3 kiểu khớp + 1 DWG không có PDF (như F0435). Mẫu Blanca: 305/306 DWG
+    còn trống sau L3 trúng, đều là Bản cũ/Trùng, F0435 không trúng; SOFITEL, TCX, GBIA không trúng sai file nào."""
+    td_mod = _nap_tool()[0]
+    rows = [{"ID": f"F{i}", "Đường dẫn": d, "Loại": d.rsplit(".", 1)[1]} for i, d in enumerate([
+        "1.x/Bo/CAD/a.dwg", "1.x/Bo/PDF/a.pdf",
+        "1.x/CAN 1BR_REV.0/CAD_BUILT-IN&DOOR-REV.00/b.dwg", "1.x/CAN 1BR_REV.0/1BR_BUILT-IN&DOOR.pdf",
+        "1.x/BAN VE/TYPE 1A/c.dwg", "2.y/Goi/PDF/BLANCA CITY-TYPE 1A.pdf", "1.x/BAN VE/BLANCA CITY-TYPE 1A/c2.dwg",
+        "2.y/05. HOP CHE/05. HOP CHE/d.dwg", "2.y/Khac/CAD/e.dwg"])]
+    co = td_mod.dwg_co_pdf(rows)
+    assert co == {"F0", "F2", "F6"}, co  # F4 'TYPE 1A' ⊄ tên PDF cạnh nó, ≠ tên PDF nào; F7, F8 không có PDF
+    for ten, ky_vong in (("Blanca_City", 305), ("SOFITEL", None), ("TCX", 0), ("GBIA_VVIP", 0)):
+        may, mau = _may_tren_mau(ten)
+        m = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kiemke_mau", ten + ".json"), encoding="utf-8"))
+        rows = [{k: v for k, v in r.items() if not k.endswith("cuối")} for r in m["rows"]]
+        trung = td_mod.dwg_co_pdf(rows)
+        sai = [f for f in trung if mau[f]["Vai trò cuối"] != "Bản cũ/Trùng"]
+        assert not sai, (ten, sai[:5])
+        con = {f for f in trung if not may.get(f, {}).get("Vai trò")}
+        if ky_vong is not None:
+            assert len(con) == ky_vong, (ten, len(con))
+    assert "F0435" not in td_mod.dwg_co_pdf([{k: v for k, v in r.items() if not k.endswith("cuối")} for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kiemke_mau", "Blanca_City.json"), encoding="utf-8"))["rows"]])
+
+
+@kiem("KL2", "mau")
+def kl2_bien_thu_tu_l3(tmp):
+    """Audit P2 vòng 1: ngày yymmdd_ chỉ lấy từ THƯ MỤC (không từ tên file); 'batch' sau dấu _ vẫn nhận;
+    nhóm trùng nội dung có file (gốc) không xếp được thì bản giữ là bản cũ nhất xếp được, không phải file (gốc)."""
+    td_mod = _nap_tool()[0]
+    assert td_mod.khoa_l3({"Đường dẫn": "Bo/261101_ten file.pdf"})[1] is None, td_mod.khoa_l3({"Đường dẫn": "Bo/261101_ten file.pdf"})
+    assert td_mod.khoa_l3({"Đường dẫn": "x.zip", "Trong zip": "261101_tm/a.pdf"})[1] == "2026-11-01"
+    assert td_mod.khoa_l3({"Đường dẫn": "Bo/20261028_Batch 2/a.pdf"})[2] == 2
+    rows = [{"ID": "F1", "Đợt": "(gốc)", "Đường dẫn": "a.pdf", "Loại": "pdf"},
+            {"ID": "F2", "Đợt": "2.261010_ADD01", "Đường dẫn": "2.261010_ADD01/a.pdf", "Loại": "pdf"},
+            {"ID": "F3", "Đợt": "3.261020_ADD02", "Đường dẫn": "3.261020_ADD02/a.pdf", "Loại": "pdf"}]
+    ck = {f: {"size": 9, "md5": "m"} for f in ("F1", "F2", "F3")}
+    may = td_mod.gan_vai_tro_may(rows, ck, {})
+    assert may.get("F3", {}).get("Vai trò") == "Bản cũ/Trùng" and "F2" in may["F3"].get("Ghi chú", ""), may
+    assert "Vai trò" not in may.get("F2", {}), may.get("F2")
+    assert "Vai trò" not in may.get("F1", {}) and may["F1"].get("Cờ vai trò", "").startswith("XEM"), may.get("F1")
+
+
+@kiem("KL2", "mau")
+def kl2_thu_tu_vong_khong_xep_duoc(tmp):
+    """Audit P2 vòng 2: so_l3 có thể vòng (F1 (gốc) ngày 10-15, F2 đợt 2 ngày 10-20, F3 đợt 3 ngày 10-10: F1<F2<F3<F1)
+    → chuỗi Số BV không xếp được → XEM cả nhóm, không gán; trùng nội dung toàn file không xếp được → cờ cả bản giữ."""
+    td_mod = _nap_tool()[0]
+    rows = [{"ID": "F1", "Đợt": "(gốc)", "Đường dẫn": "a/ID-L01-101.pdf", "Loại": "pdf", "Số BV": "ID-L01-101", "Ngày issue": "2026-10-15"},
+            {"ID": "F2", "Đợt": "2.261020_X", "Đường dẫn": "2.261020_X/ID-L01-101.pdf", "Loại": "pdf", "Số BV": "ID-L01-101"},
+            {"ID": "F3", "Đợt": "3.261010_Y", "Đường dẫn": "3.261010_Y/ID-L01-101.pdf", "Loại": "pdf", "Số BV": "ID-L01-101"}]
+    rows[0]["Đường dẫn"] = "a.pdf"  # (gốc): dot_of trả 0 → 999
+    k = td_mod.khoa_l3
+    so = td_mod.so_l3
+    assert so(k(rows[0]), k(rows[1])) == -1 and so(k(rows[1]), k(rows[2])) == -1 and so(k(rows[2]), k(rows[0])) == -1  # vòng thật
+    ck = {"F1": {"size": 1, "md5": "a"}, "F2": {"size": 2, "md5": "b"}, "F3": {"size": 3, "md5": "c"}}
+    may = td_mod.gan_vai_tro_may(rows, ck, {})
+    for f in ("F1", "F2", "F3"):
+        assert "Vai trò" not in may.get(f, {}) and may[f].get("Cờ vai trò", "").startswith("XEM"), (f, may.get(f))
+    rows2 = [{"ID": "G1", "Đợt": "Bo A", "Đường dẫn": "Bo A/x.pdf", "Loại": "pdf"}, {"ID": "G2", "Đợt": "Bo B", "Đường dẫn": "Bo B/x.pdf", "Loại": "pdf"}]
+    may = td_mod.gan_vai_tro_may(rows2, {"G1": {"size": 5, "md5": "z"}, "G2": {"size": 5, "md5": "z"}}, {})
+    for f in ("G1", "G2"):
+        assert "Vai trò" not in may.get(f, {}) and may[f].get("Cờ vai trò", "").startswith("XEM"), (f, may.get(f))
+
+
+@kiem("KL2", "mau")
+def kl2_moc_cau_hinh_trung_noi_dung(tmp):
+    """Audit P2 vòng mù: file tcq trong _cauhinh trùng byte với bản đợt trước thì vẫn là mốc chuỗi tên chuẩn (giữ Làm rõ + Thay thế cho),
+    không bị L3 trùng nội dung gọi là Bản cũ/Trùng."""
+    td_mod = _nap_tool()[0]
+    rows = [{"ID": "F1", "Đợt": "3.261010_TCQ01", "Đường dẫn": "3.261010_TCQ01/P tcq.xlsx", "Loại": "xlsx"},
+            {"ID": "F2", "Đợt": "4.261015_TCQ02", "Đường dẫn": "4.261015_TCQ02/P tcq.xlsx", "Loại": "xlsx"},
+            {"ID": "F3", "Đợt": "5.261020_TCQ03", "Đường dẫn": "5.261020_TCQ03/P tcq.xlsx", "Loại": "xlsx"}]
+    ck = {"F1": {"size": 1, "md5": "a"}, "F2": {"size": 2, "md5": "b"}, "F3": {"size": 2, "md5": "b"}}
+    may = td_mod.gan_vai_tro_may(rows, ck, {"tcq": "5.261020_TCQ03/P tcq.xlsx"})
+    assert (may["F3"]["Vai trò"], may["F3"].get("Thay thế cho")) == ("Làm rõ", "F1, F2"), may["F3"]
+    assert "Cờ vai trò" not in may["F3"], may["F3"]
+    assert may["F1"]["Vai trò"] == may["F2"]["Vai trò"] == "Bản cũ/Trùng", may
+
+
 def main():
     args = set(sys.argv[1:])
     chi = [a.split("=", 1)[1] for a in args if a.startswith("--chi=")]  # --chi=kl1: chỉ chạy phép kiểm có tên bắt đầu bằng chuỗi này

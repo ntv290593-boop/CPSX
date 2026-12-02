@@ -7,7 +7,7 @@
 1. Đọc `<GOC>\10_TENDER\README.md`. Tool `kiemke` đã chạy (điều phối chạy). Xem kết quả:
    - `py -I "<TOOL>" loc <GOC> FILE_INDEX "Vai trò=" --cot ID,Đường dẫn,Trong zip --max 400` — file chưa có vai trò.
    - Thư mục trong khóa `bo_thu_muc` (`_data\_cauhinh.json`) không được quét, không có trong FILE_INDEX. Thấy thư mục lạ không phải hồ sơ thầu (form, file học, dữ liệu dự án khác) → hỏi user, không tự thêm. Tool in `XEM: bo_thu_muc …` → báo user.
-   - Tool đã đoán: Mail (.msg), Scope (`PVCV` trong tên file), Làm rõ (file TCQ), Tham khảo (as-built, schedule, nội quy, annex), Ngoài scope (zip MEP/LIGHTING), Bản cũ/Trùng (DWG trùng PDF cùng ngày issue). Đoán sai → ghi đè.
+   - Tool đã gán theo lớp (cột `Nguồn vai trò`): **Cấu hình** (file boq → Chính, tcq/takenote → Làm rõ), **Cấu trúc** (trùng nội dung với file đợt trước → Bản cũ/Trùng, giữ bản đầu; cùng Số BV ở nhiều đợt/batch → bản mới Bổ sung/Thay thế + `Thay thế cho`, bản cũ Bản cũ/Trùng; file Làm rõ cùng tên chuẩn ở nhiều đợt → bản mới nhất / bản trong `_cauhinh` giữ Làm rõ, còn lại Bản cũ/Trùng; DWG trùng PDF cùng ngày issue), **Luật chung** (Mail .msg, Scope `PVCV`, Làm rõ TCQ, Tham khảo as-built/schedule/nội quy/annex, Ngoài scope zip MEP/LIGHTING). `Cờ vai trò` = `XEM: …` là chỗ máy không chắc (không xếp được đợt nào trước, lớp khác nói vai trò khác) → xem kỹ trước khi giữ. Đoán sai → ghi đè; chỉ ghi file máy để trống hoặc gán sai.
 2. Đọc **mail của từng đợt** (`py -I "<TOOL>" mail "<file.msg>"`) — mail nói đợt đó gửi gì, thay gì, link nào chưa đính kèm.
 3. Gán `Vai trò` cho mọi file, ưu tiên dòng `_loc` theo thư mục:
    ```json
