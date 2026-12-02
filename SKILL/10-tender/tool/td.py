@@ -7,7 +7,7 @@ Model chỉ ghi JSON trong <GOC>\\10_TENDER\\_data\\; tool dựng xlsx, tạo li
 import sys, os, re, json, shutil, zipfile, datetime, glob, unicodedata
 from collections import OrderedDict, Counter, defaultdict
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_core"))
-from scan_core import chu_ky_file, doc_pdf, trang_trung, chi_muc, bm25_dao, loai_to, toks, ncode, ma_chuan, regex_ma, tach_ma, _fold
+from scan_core import chu_ky_file, doc_pdf, trang_trung, chi_muc, bm25_dao, loai_to, toks, ncode, ma_chuan, regex_ma, tach_ma, _fold, title_guess, TOK_SO
 import code_id
 import doc_file
 
@@ -1228,6 +1228,94 @@ def dem_luat(p, chi_tiet=None):
     jdump(p.f("_luat_thongke.json"), {i: dict(v, ngay=TODAY.strftime("%Y-%m-%d")) for i, v in sorted(dem.items())})
 
 
+
+# ---------------------------------------------------------------- L4 trang 1 (plan mục 2 L4, P4)
+LOAI_TRANG1 = ("pdf", "xlsx", "xlsm")
+
+
+def trang1(path=None, data=None, loai="pdf"):
+    """Trang 1 của 1 file cho L4 -> dict hoặc None. PDF: chỉ trang đầu (không lặp mọi trang như doc_pdf), cùng dạng {text, so, ten, lop};
+    xlsx/xlsm: ~20 dòng đầu sheet đầu (openpyxl 1 lần, read_only) -> {text}. data = bytes (file trong zip). .xls / 0 trang -> None."""
+    if loai == "pdf":
+        import pymupdf
+        with (pymupdf.open(stream=data, filetype="pdf") if data is not None else pymupdf.open(doc_file.dai(path))) as d:
+            if len(d) == 0:
+                return None
+            pg = d[0]
+            t = pg.get_text()
+            n = len(t.strip())
+            try:
+                so, ten = title_guess(pg, TOK_SO)
+            except Exception:  # khung tên lạ không làm hỏng cả file (như scan_core.doc_pdf)
+                so, ten = "", ""
+            return {"text": t, "so": so, "ten": ten, "lop": "CÓ" if n > 200 else ("ÍT" if n else "KHÔNG")}
+    if loai in ("xlsx", "xlsm"):
+        import io
+        import openpyxl
+        wb = openpyxl.load_workbook(io.BytesIO(data) if data is not None else doc_file.dai(path), read_only=True, data_only=True)
+        try:
+            dong = [" | ".join(s(c) for c in r if s(c)) for r in wb.worksheets[0].iter_rows(max_row=20, values_only=True)] if wb.worksheets else []
+        finally:
+            wb.close()
+        return {"text": "\n".join(x for x in dong if x)}
+    return None
+
+
+def doc_trang1(p, rows, ck):
+    """Trang 1 các file còn trống (rows) -> {fid: dict trang1}. Lấy từ _text\\<FID>.json cùng chữ ký nếu có (không đọc lại);
+    còn lại đọc và cache _data\\_trang1.json theo chữ ký (_trang1.json chỉ giữ file chưa có _text)."""
+    cu = jload(p.f("_trang1.json")) or {}
+    moi, out, zs, loi = {}, {}, {}, []
+    for r in rows:
+        fid, loai = r["ID"], s(r.get("Loại"))
+        if loai == "xls":
+            out[fid] = {"xls": True}  # không đọc được: cmd_kiemke gắn Cờ vai trò XEM
+            continue
+        if loai not in LOAI_TRANG1:
+            continue
+        tx = jload(p.f(os.path.join("_text", fid + ".json")))
+        if tx and tx.get("ck") == ck.get(fid) and tx.get("pages"):
+            out[fid] = tx["pages"][0]
+            continue
+        if fid in cu and cu[fid].get("ck") == ck.get(fid):
+            moi[fid] = cu[fid]
+        else:
+            try:
+                if s(r.get("Trong zip")):
+                    zp = os.path.join(p.inp, r["Đường dẫn"])
+                    z = zs[zp] if zp in zs else zs.setdefault(zp, zipfile.ZipFile(doc_file.dai(zp)))
+                    t = trang1(data=z.read(r["Trong zip"]), loai=loai)
+                else:
+                    t = trang1(os.path.join(p.inp, r["Đường dẫn"]), loai=loai)
+            except Exception as e:
+                loi.append(f"{fid}: {e}"[:150])
+                continue
+            moi[fid] = {"ck": ck.get(fid), "t": t}
+        if moi[fid].get("t"):
+            out[fid] = moi[fid]["t"]
+    xls = [f for f, t in out.items() if t.get("xls")]
+    if xls:
+        print(f"XEM: {len(xls)} file .xls không đọc được trang 1 (openpyxl không mở .xls) — Cờ vai trò XEM, L5 xem tay: {', '.join(xls[:10])}")
+    for z in zs.values():
+        z.close()
+    jdump(p.f("_trang1.json"), moi)
+    for x in loi:
+        print("XEM: không đọc được trang 1:", x)
+    return out
+
+
+def dac_trung_trang1(t1, rows):
+    """{fid: trang1} -> {fid: {tieu_de_trang1, chu_trang1, lop_trang1, cot_xlsx}} cho luật L4."""
+    loai = {r["ID"]: s(r.get("Loại")) for r in rows}
+    out = {}
+    for fid, t in t1.items():
+        x = {"tieu_de_trang1": f"{s(t.get('so'))} {s(t.get('ten'))}".strip(), "chu_trang1": s(t.get("text"))[:4000], "lop_trang1": s(t.get("lop"))}
+        if loai.get(fid) in ("xlsx", "xlsm"):
+            x["cot_xlsx"] = s(t.get("text"))
+        out[fid] = x
+    return out
+
+
 def gan_vai_tro_may(rows, ck, cfg, crc_dia=None, luat=None, trang1=None, chi_tiet=None):
     """Chạy đủ các lớp máy cho mọi file, lấy lớp cao nhất có vai trò (Cấu hình > Luật riêng > Cấu trúc > Luật chung > Trang 1).
     Lớp thấp hơn nói vai trò khác → Cờ vai trò 'XEM: <lớp> nói <vai trò>'; luật chung thắng ở dự án chưa --da-xem-luat → 'Luật chưa duyệt'.
@@ -1239,7 +1327,9 @@ def gan_vai_tro_may(rows, ck, cfg, crc_dia=None, luat=None, trang1=None, chi_tie
     l1 = l1_cau_hinh(rows, cfg)
     l2r, l2c = ap_luat(rieng, dts), ap_luat(chung, dts)
     l3 = l3_cau_truc(rows, ck, cfg, l1, {**l2c, **l2r}, crc_dia)
-    l4 = ap_luat(rieng + chung, {f: dts[f] for f in (trang1 or {})}, chi_trang1=True) if trang1 else {}
+    dts1 = {f: dts[f] for f in (trang1 or {})}
+    l4 = {**{f: (vt, dict(info, chung=True)) for f, (vt, info) in ap_luat(chung, dts1, chi_trang1=True).items()},
+          **ap_luat(rieng, dts1, chi_trang1=True)} if trang1 else {}  # luật riêng thắng luật chung cùng lớp; ghi nhớ luật chung để cờ + bộ đếm
     lop = {"Cấu hình": l1, "Luật riêng": l2r, "Cấu trúc": l3, "Luật chung": l2c, "Trang 1": l4}
     ra = {}
     for r in rows:
@@ -1256,7 +1346,7 @@ def gan_vai_tro_may(rows, ck, cfg, crc_dia=None, luat=None, trang1=None, chi_tie
             if thang is None:
                 thang, x = (ten, vt), {"Vai trò": vt, "Nguồn vai trò": ten,
                                        **{k: info[k] for k in ("Thay thế cho", "Ghi chú") if info.get(k)}}
-                if ten == "Luật chung" and not cfg.get("kiemke_luat_da_xem"):
+                if (ten == "Luật chung" or info.get("chung")) and not cfg.get("kiemke_luat_da_xem"):
                     co.append("Luật chưa duyệt")
             elif vt != thang[1]:
                 co.append(f"XEM: {ten} nói {vt}")
@@ -1266,8 +1356,8 @@ def gan_vai_tro_may(rows, ck, cfg, crc_dia=None, luat=None, trang1=None, chi_tie
             x["Cờ vai trò"] = "; ".join(dict.fromkeys(co))
         if x:
             ra[fid] = x
-        if chi_tiet is not None and thang and thang[0] == "Luật chung":  # bộ đếm: chỉ file luật chung THẮNG (lớp cao hơn đè thì luật không quyết)
-            chi_tiet[fid] = (thang[1], l2c[fid][1]["luat"])
+        if chi_tiet is not None and thang and (thang[0] == "Luật chung" or (thang[0] == "Trang 1" and l4[fid][1].get("chung"))):
+            chi_tiet[fid] = (thang[1], lop[thang[0]][fid][1]["luat"])  # bộ đếm: chỉ file luật chung THẮNG (lớp cao hơn đè thì luật không quyết)
     return ra
 
 
@@ -1365,6 +1455,21 @@ def cmd_kiemke(goc, args=()):
         return crc_cache[r["ID"]]
     chi_tiet = {}
     may = gan_vai_tro_may(rows, ck, p.cfg, crc_dia, (chung, rieng), chi_tiet=chi_tiet)
+    # L4: chỉ file còn trống sau L1–L3 + luật; đọc trang 1 (cache), luật dùng đặc trưng trang 1, trang 1 không lớp chữ → ghi chú scan
+    t1 = doc_trang1(p, [r for r in rows if not may.get(r["ID"], {}).get("Vai trò")], ck)
+    scan = {f for f, t in t1.items() if t.get("lop") == "KHÔNG"}
+    xls = {f for f, t in t1.items() if t.get("xls")}
+    t1 = {f: t for f, t in t1.items() if not t.get("xls")}
+    if t1:
+        chi_tiet = {}
+        may = gan_vai_tro_may(rows, ck, p.cfg, crc_dia, (chung, rieng), trang1=dac_trung_trang1(t1, rows), chi_tiet=chi_tiet)
+    for f in scan:
+        may.setdefault(f, {})
+        may[f]["Ghi chú"] = "; ".join(x for x in (may[f].get("Ghi chú"), "scan: trang 1 không có lớp chữ") if x)
+    for f in xls:
+        if not may.get(f, {}).get("Vai trò"):
+            may.setdefault(f, {})
+            may[f]["Cờ vai trò"] = "; ".join(x for x in (may[f].get("Cờ vai trò"), "XEM: .xls, máy không đọc được trang 1") if x)
     for r in rows:
         for c, v in may.get(r["ID"], {}).items():
             r[c] = v if c != "Ghi chú" or not r.get(c) else f"{r[c]}; {v}"

@@ -34,6 +34,10 @@
 5. **Bẫy** thấy được từ tên file/thư mục (vd 2 bộ đánh số Area khác nhau cho cùng khu) → README mục "Bẫy đã biết", kèm nguồn.
 6. Hạng mục có bộ bản vẽ nhưng BOQ CĐT không có sheet tương ứng (tên sheet BOQ: các khóa trong `"sheet"` của `<GOC>\10_TENDER\_data\_boq_map.json`) → 1 dòng VIEC_MO (`Cần ai trả lời` = Nội bộ), không tự xử lý.
 
+## Trang 1 (L4)
+- File máy còn để trống được máy đọc trang 1 (PDF: chữ + khung tên trang đầu; xlsx: 20 dòng đầu) và áp luật dùng đặc trưng `tieu_de_trang1`, `chu_trang1`, `lop_trang1`, `cot_xlsx` (`Nguồn vai trò` = `Trang 1`). Ghi chú `scan: trang 1 không có lớp chữ` = cần xem bằng hình, máy không đổi vai trò vì cờ này.
+- Thấy tiêu đề trang 1 đủ để phân loại cả nhóm file của dự án → ghi luật riêng dùng đặc trưng trang 1 thay vì từng dòng ID.
+
 ## Nguồn vai trò, cờ
 - Tool ghi `Nguồn vai trò` (lớp máy đã gán) và `Cờ vai trò`. Hai cột này máy tính lại mỗi lần ghép: không ghi tay. Dòng LLM ghi `Vai trò` khác nháp máy → máy tự ghi `Cờ vai trò` = `XEM: <nguồn> nói <vai trò>` để user xem; user sửa tay thì không cờ.
 - PDF để trống `Vai trò` sẽ **không** được đọc chữ / tìm trang ở các bước sau (cổng). Mọi PDF phải có vai trò trước khi chạy `trang`.

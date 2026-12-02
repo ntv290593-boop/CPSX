@@ -4072,6 +4072,120 @@ def kl3_audit_vong2(tmp):
     assert not [l for l in td_mod.bang_cho_duyet(p) if l["loai"] == "kho"]
 
 
+def _pdf_mau(path, trang):
+    import pymupdf
+    doc = pymupdf.open()
+    for t in trang:
+        pg = doc.new_page()
+        if t:
+            pg.insert_text((72, 100), "\n".join(t[i:i + 60] for i in range(0, len(t), 60)))  # xuống dòng: chữ dài không tràn khỏi trang
+    doc.save(path)
+    doc.close()
+
+
+@kiem("KL4", "mau")
+def kl4_doc_trang_1(tmp):
+    """P4 (plan mục 2 L4, mục 3 P4): trang1 chỉ đọc trang ĐẦU (không lặp mọi trang như doc_pdf), cùng dạng {text, so, ten, lop};
+    trang trắng → lop KHÔNG; xlsx đọc ~20 dòng đầu sheet đầu, nhận đường dẫn hoặc bytes (file trong zip); .xls → None."""
+    import openpyxl
+    td_mod = _nap_tool()[0]
+    pdf = os.path.join(tmp, "a.pdf")
+    _pdf_mau(pdf, ["AS-BUILT DRAWING trang mot " + "x" * 250, "trang hai KHONG DOC"])
+    t = td_mod.trang1(pdf, loai="pdf")
+    assert set(t) >= {"text", "so", "ten", "lop"} and "trang mot" in t["text"] and "trang hai" not in t["text"] and t["lop"] == "CÓ", t
+    with open(pdf, "rb") as fh:
+        assert td_mod.trang1(data=fh.read(), loai="pdf")["text"] == t["text"]
+    trang = os.path.join(tmp, "scan.pdf")
+    _pdf_mau(trang, ["", "co chu"])
+    assert td_mod.trang1(trang, loai="pdf")["lop"] == "KHÔNG"
+    x = os.path.join(tmp, "b.xlsx")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Item", "Description", "Qty", "Unit", "Rate"])
+    for i in range(30):
+        ws.append([i, f"dong {i}"])
+    wb.create_sheet("Sheet2").append(["khong doc"])
+    wb.save(x)
+    t = td_mod.trang1(x, loai="xlsx")
+    assert "Qty" in t["text"] and "dong 18" in t["text"] and "dong 25" not in t["text"] and "khong doc" not in t["text"], t
+    with open(x, "rb") as fh:
+        assert td_mod.trang1(data=fh.read(), loai="xlsx")["text"] == t["text"]
+    assert td_mod.trang1(os.path.join(tmp, "c.xls"), loai="xls") is None
+
+
+@kiem("KL4", "mau")
+def kl4_l4_trong_kiemke(tmp):
+    """P4: kiemke chỉ đọc trang 1 của file còn trống sau L1–L3 + luật; luật dùng đặc trưng trang 1 → Nguồn 'Trang 1';
+    trang 1 không có lớp chữ → Ghi chú 'scan', KHÔNG đổi vai trò; cache _trang1.json theo chữ ký (chạy lại không đọc lại);
+    có _text\\<FID>.json cùng chữ ký thì lấy trang 1 từ đó; file đã có vai trò không bị đọc."""
+    goc = os.path.join(tmp, "DA")
+    inp = os.path.join(goc, "hoso")
+    os.makedirs(os.path.join(inp, "1.261001_HSMT"))
+    _pdf_mau(os.path.join(inp, "1.261001_HSMT", "a.pdf"), ["AS-BUILT DRAWING ban ve hoan cong " + "x" * 250, "trang 2"])
+    _pdf_mau(os.path.join(inp, "1.261001_HSMT", "scan.pdf"), [""])
+    _pdf_mau(os.path.join(inp, "1.261001_HSMT", "tcq 1.pdf"), ["AS-BUILT nhung la tcq " + "x" * 250])
+    _pdf_mau(os.path.join(inp, "1.261001_HSMT", "c.pdf"), ["noi dung goc " + "x" * 250])
+    tao_file(inp, "1.261001_HSMT/boq.xlsx", b"b")
+    tao_file(inp, "1.261001_HSMT/tcq.xlsx", b"t")
+    td_ok("init", goc, "--input", "hoso", "--boq", "1.261001_HSMT/boq.xlsx", "--tcq", "1.261001_HSMT/tcq.xlsx", "--du-an", "T")
+    ghi(os.path.join(goc, "10_TENDER", "_data", "luat_vaitro.local.json"), {"luat": [
+        {"id": "rieng-asbuilt-trang1", "vai_tro": "Tham khảo", "dk": [{"dac_trung": "chu_trang1", "rx": "as-?built"}]},
+        {"id": "rieng-c", "vai_tro": "Chính", "dk": [{"dac_trung": "chu_trang1", "rx": "noi dung tu text cache"}]}]})
+    td_ok("kiemke", goc)
+    f = {r["Đường dẫn"]: r for r in doc_index(goc)}
+    a = f["1.261001_HSMT/a.pdf"]
+    assert (a.get("Vai trò"), a.get("Nguồn vai trò")) == ("Tham khảo", "Trang 1"), a
+    sc = f["1.261001_HSMT/scan.pdf"]
+    assert "Vai trò" not in sc and "scan" in sc.get("Ghi chú", ""), sc
+    t1 = doc_json(goc, "_trang1.json")
+    assert f["1.261001_HSMT/tcq 1.pdf"]["Vai trò"] == "Làm rõ" and f["1.261001_HSMT/tcq 1.pdf"]["ID"] not in t1, t1  # đã có vai trò: không đọc
+    assert a["ID"] in t1 and sc["ID"] in t1 and f["1.261001_HSMT/c.pdf"]["ID"] in t1
+    # _text cùng chữ ký: trang 1 lấy từ cache chữ của lệnh trang (không đọc lại PDF)
+    fc = f["1.261001_HSMT/c.pdf"]["ID"]
+    ck = doc_json(goc, "_chuky.json")[fc]
+    ghi(os.path.join(goc, "10_TENDER", "_data", "_text", fc + ".json"), {"ck": ck, "pages": [{"text": "noi dung tu text cache", "so": "", "ten": "", "lop": "CÓ"}]})
+    td_ok("kiemke", goc)
+    f = {r["Đường dẫn"]: r for r in doc_index(goc)}
+    assert (f["1.261001_HSMT/c.pdf"].get("Vai trò"), f["1.261001_HSMT/c.pdf"].get("Nguồn vai trò")) == ("Chính", "Trang 1"), f["1.261001_HSMT/c.pdf"]
+    assert fc not in doc_json(goc, "_trang1.json"), "đã có _text mà _trang1.json vẫn giữ"
+    t2 = doc_json(goc, "_trang1.json")
+    assert t2[a["ID"]] == t1[a["ID"]], "chạy lại đọc lại trang 1 dù chữ ký không đổi"
+
+
+@kiem("KL4", "mau")
+def kl4_zip_xls_va_luat_chung_trang1(tmp):
+    """Audit P4 vòng 1: PDF trong zip đọc trang 1 bằng bytes; .xls còn trống → Cờ vai trò XEM; luật CHUNG dùng đặc trưng trang 1
+    vẫn có cờ 'Luật chưa duyệt' và vào bộ đếm (chi_tiet) như luật chung thường; luật riêng cùng lớp thắng luật chung."""
+    td_mod = _nap_tool()[0]
+    goc = os.path.join(tmp, "DA")
+    inp = os.path.join(goc, "hoso")
+    os.makedirs(os.path.join(inp, "1.261001_HSMT"))
+    pdf = os.path.join(tmp, "z.pdf")
+    _pdf_mau(pdf, ["AS-BUILT trong zip " + "x" * 250])
+    with zipfile.ZipFile(os.path.join(inp, "1.261001_HSMT", "goi.zip"), "w") as z:
+        z.write(pdf, "con/z.pdf")
+    tao_file(inp, "1.261001_HSMT/cu.xls", b"xls")
+    tao_file(inp, "1.261001_HSMT/boq.xlsx", b"b")
+    tao_file(inp, "1.261001_HSMT/tcq.xlsx", b"t")
+    td_ok("init", goc, "--input", "hoso", "--boq", "1.261001_HSMT/boq.xlsx", "--tcq", "1.261001_HSMT/tcq.xlsx", "--du-an", "T")
+    ghi(os.path.join(goc, "10_TENDER", "_data", "luat_vaitro.local.json"), {"luat": [{"id": "rieng-z", "vai_tro": "Tham khảo", "dk": [{"dac_trung": "chu_trang1", "rx": "trong zip"}]}]})
+    out = td_ok("kiemke", goc)
+    f = {(r["Đường dẫn"], r.get("Trong zip", "")): r for r in doc_index(goc)}
+    z = f[("1.261001_HSMT/goi.zip", "con/z.pdf")]
+    assert (z.get("Vai trò"), z.get("Nguồn vai trò")) == ("Tham khảo", "Trang 1"), z
+    x = f[("1.261001_HSMT/cu.xls", "")]
+    assert "Vai trò" not in x and "XEM" in x.get("Cờ vai trò", "") and ".xls" in out, (x, out)
+    rows = [{"ID": "F1", "Đường dẫn": "a.pdf", "Loại": "pdf"}, {"ID": "F2", "Đường dẫn": "b.pdf", "Loại": "pdf"}]
+    chung = [{"id": "chung-t1", "vai_tro": "Tham khảo", "dk": [{"dac_trung": "tieu_de_trang1", "rx": "as-?built"}], "trang_thai": "duyet"}]
+    rieng = [{"id": "rieng-t1", "vai_tro": "Chính", "dk": [{"dac_trung": "tieu_de_trang1", "rx": "chinh"}]}]
+    ct = {}
+    may = td_mod.gan_vai_tro_may(rows, {}, {}, luat=(chung, rieng), chi_tiet=ct,
+                                 trang1={"F1": {"tieu_de_trang1": "A-1 AS-BUILT"}, "F2": {"tieu_de_trang1": "AS-BUILT chinh"}})
+    assert (may["F1"]["Vai trò"], may["F1"]["Nguồn vai trò"], may["F1"].get("Cờ vai trò")) == ("Tham khảo", "Trang 1", "Luật chưa duyệt"), may["F1"]
+    assert ct == {"F1": ("Tham khảo", "chung-t1")}, ct
+    assert may["F2"]["Vai trò"] == "Chính" and "XEM: Trang 1" not in may["F2"].get("Cờ vai trò", ""), may["F2"]
+
+
 def main():
     args = set(sys.argv[1:])
     chi = [a.split("=", 1)[1] for a in args if a.startswith("--chi=")]  # --chi=kl1: chỉ chạy phép kiểm có tên bắt đầu bằng chuỗi này
