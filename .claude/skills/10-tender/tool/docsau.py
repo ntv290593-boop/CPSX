@@ -1597,6 +1597,9 @@ def kiem(p, res, buoc_da):
         if nt:
             xem.append(f"{len(nt)} trang PDF không có lớp text chưa được xem bằng hình (PAGES)")
     loai = Counter(s(r.get("Vai trò")) for r in res["FILE_INDEX"].values() if s(r.get("Vai trò")) in ("Ngoài scope", "Bản cũ/Trùng"))
+    thieu = sum(1 for r in res["FILE_INDEX"].values() if s(r.get("Loại")) == "pdf" and not s(r.get("Vai trò")))
+    if thieu:  # cổng L6: PDF chưa có vai trò không được đọc chữ / tìm trang
+        loai["PDF chưa có vai trò"] = thieu
     if loai:
         xem.append(f"ĐÃ LOẠI khỏi đọc: {dict(loai)} file (FILE_INDEX, cột Vai trò); thư mục bỏ: {p.cfg.get('bo_thu_muc') or 'không'}")
     return errs, xem

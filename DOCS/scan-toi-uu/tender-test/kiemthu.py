@@ -3,6 +3,7 @@
 Chạy:  py -I kiemthu.py            cả bộ (--sofitel tự bỏ qua nếu máy không có _ACTIVE)
        py -I kiemthu.py --mau      chỉ logic thuần, dữ liệu mẫu tự dựng
        py -I kiemthu.py --sofitel  chỉ phần cần dữ liệu thật
+       thêm --chi=<tiền tố>         chỉ chạy phép kiểm có tên bắt đầu bằng tiền tố (vd --chi=kl1), lặp được
 
 --mau không dùng số liệu dự án. --sofitel chỉ đọc hồ sơ thật, mọi thứ ghi ra thư mục tạm;
 script kiểm chữ ký _data thật trước/sau để chắc không ghi vào 10_TENDER thật.
@@ -243,7 +244,13 @@ sys.path.insert(0, os.path.join(ROOT, "SKILL", "_core"))
 
 def ghi_cache(goc, rel, pages):
     """Ghi cache chữ giả của 1 file đã có trong FILE_INDEX (thay cho lệnh trang, khỏi cần PDF thật)."""
-    fid = next(r["ID"] for r in doc_index(goc) if r["Đường dẫn"] == rel and not r.get("Trong zip"))
+    row = next(r for r in doc_index(goc) if r["Đường dẫn"] == rel and not r.get("Trong zip"))
+    fid = row["ID"]
+    if not row.get("Vai trò"):  # cổng L6: trang chỉ đọc PDF có vai trò → file giả phải có vai trò như bước 1 đã gán
+        f_vt = os.path.join(goc, "10_TENDER", "_data", "FILE_INDEX.kiemke-99.json")
+        cu = json.load(open(f_vt, encoding="utf-8"))["rows"] if os.path.exists(f_vt) else []
+        with open(f_vt, "w", encoding="utf-8") as fh:
+            json.dump({"rows": cu + [{"ID": fid, "Vai trò": "Chính"}]}, fh, ensure_ascii=False)
     d = os.path.join(goc, "10_TENDER", "_data", "_text")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, fid + ".json"), "w", encoding="utf-8") as fh:
@@ -3527,8 +3534,90 @@ def gd9_kiem_boq_file_rieng_va_ghi_tam(tmp):
     assert sorted(os.listdir(tmp)) == ["a.json", "nho_local.json"], os.listdir(tmp)
 
 
+# ---------------------------------------------------------------- Kiemke lọc nhiều lớp (plan DOCS\PLAN_KIEMKE-LOC-NHIEU-LOP_2026-12-01.md)
+class _PT:
+    """P giả cho hàm thuần: chỉ thư mục _data + cấu hình."""
+    def __init__(self, d, cfg=None):
+        self.d, self.cfg, self.goc, self.inp = d, cfg or {}, d, d
+
+    def f(self, n):
+        return os.path.join(self.d, n)
+
+
+@kiem("KL1", "mau")
+def kl1_cot_moi_trong_form(tmp):
+    """P1: COT.json có Nguồn vai trò (DS 7 giá trị), Cờ vai trò (CHU), Thay thế cho nhận kiemke-tool; pull_user bỏ 2 cột máy tính."""
+    td_mod = _nap_tool()[0]
+    c = td_mod.SHEETS["FILE_INDEX"]["cot"]
+    assert c["Nguồn vai trò"]["kieu"] == "DS" and c["Nguồn vai trò"]["buoc"] == ["kiemke-tool"], c.get("Nguồn vai trò")
+    assert c["Nguồn vai trò"]["ds"] == ["User", "LLM", "Cấu hình", "Luật riêng", "Cấu trúc", "Luật chung", "Trang 1"]
+    assert c["Cờ vai trò"] == {"kieu": "CHU", "buoc": ["kiemke-tool"]}, c.get("Cờ vai trò")
+    assert "kiemke-tool" in c["Thay thế cho"]["buoc"] and "kiemke" in c["Thay thế cho"]["buoc"]
+    assert {"Nguồn vai trò", "Cờ vai trò", "Nguồn phân loại", "Cờ phân loại", "Cờ bên"} <= set(td_mod.COT_TU_TINH)
+    assert not hasattr(td_mod, "COT_PHANLOAI_TU_TINH")
+
+
+@kiem("KL1", "mau")
+def kl1_merge_nguon_va_co_vai_tro(tmp):
+    """P1 (plan mục 3): user → User, không cờ; LLM trùng nháp → giữ cờ máy; LLM khác nháp → XEM: <nguồn> nói <vai trò>; (xóa) → bỏ Nguồn."""
+    td_mod = _nap_tool()[0]
+    p = _PT(tmp)
+    ghi(p.f("FILE_INDEX.kiemke-tool.json"), {"rows": [
+        {"ID": "F1", "Vai trò": "Chính", "Nguồn vai trò": "Luật chung", "Cờ vai trò": "Luật chưa duyệt"},
+        {"ID": "F2", "Vai trò": "Chính", "Nguồn vai trò": "Cấu trúc"},
+        {"ID": "F3", "Vai trò": "Tham khảo", "Nguồn vai trò": "Luật chung", "Cờ vai trò": "Luật chưa duyệt"},
+        {"ID": "F4", "Vai trò": "Chính", "Nguồn vai trò": "Cấu hình", "Cờ vai trò": "XEM: Cấu trúc nói Bản cũ/Trùng"},
+        {"ID": "F5", "Loại": "msg"},
+        {"ID": "F6", "Vai trò": "Làm rõ", "Nguồn vai trò": "Luật riêng"}]})
+    ghi(p.f("FILE_INDEX.kiemke.json"), {"rows": [
+        {"ID": "F1", "Vai trò": "Chính"},
+        {"ID": "F2", "Vai trò": "Bản cũ/Trùng"},
+        {"ID": "F3", "Vai trò": "Chính"},
+        {"ID": "F4", "Vai trò": "(xóa)"},
+        {"ID": "F5", "Vai trò": "Mail"}]})
+    ghi(p.f("FILE_INDEX.user.json"), {"rows": [{"ID": "F3", "Vai trò": "Chính"}]})
+    fi = td_mod.merge(p)[0]["FILE_INDEX"]
+    xem = lambda f: (fi[f].get("Nguồn vai trò"), fi[f].get("Cờ vai trò"))
+    assert xem("F1") == ("LLM", "Luật chưa duyệt"), fi["F1"]
+    assert xem("F2") == ("LLM", "XEM: Cấu trúc nói Chính"), fi["F2"]
+    assert xem("F3") == ("User", None), fi["F3"]
+    assert "Vai trò" not in fi["F4"] and "Nguồn vai trò" not in fi["F4"] and "Cờ vai trò" not in fi["F4"], fi["F4"]
+    assert xem("F5") == ("LLM", None), fi["F5"]
+    assert xem("F6") == ("Luật riêng", None), fi["F6"]
+
+
+@kiem("KL1", "mau")
+def kl1_cong_pdf_thieu_vai_tro(tmp):
+    """P1 L6: PDF chưa có vai trò không vào pdf_rows (trang/tim/ungvien/docsau/dwg_trang); trang và docsau báo."""
+    goc = dung_mau(tmp)
+    td_ok("kiemke", goc)
+    td_mod, docsau, _, _ = _nap_tool()
+    assert "" not in td_mod.VT_DOC
+    res = td_mod.merge(td_mod.P(goc))[0]
+    assert td_mod.pdf_rows(res) == {}, td_mod.pdf_rows(res)
+    out = td_ok("trang", goc)
+    assert "chưa có vai trò" in out and "HSMT/spec.pdf" in out and "không đọc được" not in out, out
+    ghi(td_mod.P(goc).f("_docsau.json"), {"phien_ban": 3, "cum": {"S!5": {"khoa": ["S!5"]}}})  # dòng ĐÃ LOẠI chỉ in khi đã có docsau
+    _, x = docsau.kiem(td_mod.P(goc), res, ["kiemke"])
+    assert any("ĐÃ LOẠI khỏi đọc" in t and "chưa có vai trò" in t for t in x), x
+
+
+@kiem("KL1", "mau")
+def kl1_to_mau_o_vai_tro_khi_co_co(tmp):
+    """P1: write_reg tô MAU_CO ô Vai trò của FILE_INDEX khi Cờ vai trò khác rỗng."""
+    import openpyxl
+    td_mod = _nap_tool()[0]
+    wb = openpyxl.Workbook()
+    rows = [{"ID": "F1", "Vai trò": "Chính", "Cờ vai trò": "XEM: Cấu trúc nói Bản cũ/Trùng"}, {"ID": "F2", "Vai trò": "Chính"}]
+    ws = td_mod.write_reg(wb, "FILE_INDEX", rows, _PT(tmp), {}, {})
+    c = td_mod.cols_of("FILE_INDEX").index("Vai trò") + 1
+    assert str(ws.cell(row=2, column=c).fill.fgColor.rgb).endswith(td_mod.MAU_CO), ws.cell(row=2, column=c).fill.fgColor.rgb
+    assert ws.cell(row=3, column=c).fill.fill_type is None
+
 def main():
     args = set(sys.argv[1:])
+    chi = [a.split("=", 1)[1] for a in args if a.startswith("--chi=")]  # --chi=kl1: chỉ chạy phép kiểm có tên bắt đầu bằng chuỗi này
+    args -= {a for a in args if a.startswith("--chi=")}
     if args - {"--mau", "--sofitel"}:
         sys.exit(__doc__)
     chon = {a.lstrip("-") for a in args} or {"mau", "sofitel"}
@@ -3540,7 +3629,7 @@ def main():
         chon.discard("sofitel")
     dat = hong = 0
     for gd, loai, fn in BO_KIEM:
-        if loai not in chon:
+        if loai not in chon or (chi and not any(fn.__name__.startswith(c) for c in chi)):
             continue
         tmp = tempfile.mkdtemp(prefix="tender_test_")
         try:

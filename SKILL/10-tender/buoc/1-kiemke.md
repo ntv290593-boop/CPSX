@@ -30,6 +30,10 @@
 5. **Bẫy** thấy được từ tên file/thư mục (vd 2 bộ đánh số Area khác nhau cho cùng khu) → README mục "Bẫy đã biết", kèm nguồn.
 6. Hạng mục có bộ bản vẽ nhưng BOQ CĐT không có sheet tương ứng (tên sheet BOQ: các khóa trong `"sheet"` của `<GOC>\10_TENDER\_data\_boq_map.json`) → 1 dòng VIEC_MO (`Cần ai trả lời` = Nội bộ), không tự xử lý.
 
+## Nguồn vai trò, cờ
+- Tool ghi `Nguồn vai trò` (lớp máy đã gán) và `Cờ vai trò`. Hai cột này máy tính lại mỗi lần ghép: không ghi tay. Dòng LLM ghi `Vai trò` khác nháp máy → máy tự ghi `Cờ vai trò` = `XEM: <nguồn> nói <vai trò>` để user xem; user sửa tay thì không cờ.
+- PDF để trống `Vai trò` sẽ **không** được đọc chữ / tìm trang ở các bước sau (cổng). Mọi PDF phải có vai trò trước khi chạy `trang`.
+
 ## Trước khi trả kết quả
 - `check --den kiemke` không còn LỖI "thiếu Vai trò".
 - Trả về: số file theo vai trò, các đợt và quan hệ thay thế (1 dòng/đợt), câu cần hỏi user.

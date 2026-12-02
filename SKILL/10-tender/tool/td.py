@@ -395,8 +395,32 @@ def merge(p, only_tool=False, bao_giao_lai=None):
                         if prio == 0:
                             tool_val[sheet][kk][c] = (v, buoc)
                     src[sheet][kk][c] = buoc
+    nguon_vai_tro(res["FILE_INDEX"], src["FILE_INDEX"], tool_val["FILE_INDEX"])
     lan_cum(res["SCOPE"])
     return res, src
+
+
+def nguon_vai_tro(fi, src, tool_val):
+    """Nguồn vai trò / Cờ vai trò sau khi ghép (plan kiemke lọc nhiều lớp, P1). kiemke-tool đã ghi lớp máy thắng (L1–L4);
+    dòng LLM/user ghi Vai trò thì đổi nguồn: user → User, không cờ (như code_id.co_highlight: user không highlight);
+    LLM → LLM, khác nháp máy thì Cờ = XEM: <nguồn máy> nói <vai trò máy>. Vai trò bị xóa → bỏ Nguồn. Chỉ đổi res, không ghi JSON."""
+    for fid, row in fi.items():
+        b = src.get(fid, {}).get("Vai trò")
+        if not b or b.endswith("-tool"):
+            continue
+        if not s(row.get("Vai trò")):  # LLM/user xóa ô: không còn vai trò để nói nguồn hay cờ (ô trống đã bị check báo thiếu)
+            row.pop("Nguồn vai trò", None)
+            row.pop("Cờ vai trò", None)
+            continue
+        if b == "user":
+            row["Nguồn vai trò"] = "User"
+            row.pop("Cờ vai trò", None)
+            continue
+        row["Nguồn vai trò"] = "LLM"
+        nhap = s(tool_val.get(fid, {}).get("Vai trò", ("",))[0])
+        if nhap and nhap != s(row["Vai trò"]):
+            nguon = s(tool_val[fid].get("Nguồn vai trò", ("máy",))[0]) or "máy"
+            row["Cờ vai trò"] = f"XEM: {nguon} nói {nhap}"
 
 
 COT_CUM = ("Kích thước BoQ", "Kích thước BV", "Bản vẽ đối chứng", "Spec · ML", "Thông số riêng", "Mã hoàn thiện", "Giả định tính giá")
@@ -1636,7 +1660,7 @@ def cmd_doichieu(goc):
 
 
 # ---------------------------------------------------------------- trang / tim / ungvien / thaydoi (lõi scan: SKILL\_core\scan_core.py)
-VT_DOC = ("Chính", "Bổ sung/Thay thế", "Làm rõ", "Scope", "")  # vai trò được đọc chữ + tìm trang
+VT_DOC = ("Chính", "Bổ sung/Thay thế", "Làm rõ", "Scope")  # vai trò được đọc chữ + tìm trang; PDF chưa có vai trò KHÔNG đọc (cổng L6: chạy trang sau bước 1)
 NHOM_TENDER = [("CHI TIẾT", 6, ("chi_tiet", "mat_dung", "khac", "legend")), ("HOÀN THIỆN", 3, ("hoan_thien",)),
                ("MẶT BẰNG", 3, ("mat_bang",)), ("TRẦN/MEP", 2, ("mep",)), ("THỐNG KÊ", 3, ("thong_ke",)), ("DANH MỤC", 1, ("danh_muc",)),
                ("TÀI LIỆU", 2, ("tai_lieu",))]
@@ -1655,6 +1679,10 @@ def cmd_trang(goc):
         sys.exit("LỖI: chưa có _chuky.json — chạy kiemke trước.")
     res, _ = merge(p)
     rows = pdf_rows(res)
+    thieu = [f"{fid} {s(r.get('Đường dẫn'))}" + (f" :: {s(r.get('Trong zip'))}" if s(r.get("Trong zip")) else "")
+             for fid, r in res["FILE_INDEX"].items() if s(r.get("Loại")) == "pdf" and not s(r.get("Vai trò"))]
+    if thieu:
+        print(f"XEM: {len(thieu)} PDF chưa có vai trò, không đọc (gán ở bước 1 kiemke rồi chạy lại trang): " + "; ".join(thieu[:10]) + (" …" if len(thieu) > 10 else ""))
     d = p.f("_text")
     os.makedirs(d, exist_ok=True)
     n_doc = n_trang = 0
@@ -2538,7 +2566,7 @@ def pull_user(p):
                 thay.add(key)
                 old = rows.get(key)
                 for j, col in enumerate(hdr):
-                    if col not in SHEETS[sheet]["cot"] or "build" in SHEETS[sheet]["cot"][col]["buoc"] or j >= len(r) or col in COT_PHANLOAI_TU_TINH:
+                    if col not in SHEETS[sheet]["cot"] or "build" in SHEETS[sheet]["cot"][col]["buoc"] or j >= len(r) or col in COT_TU_TINH:
                         continue
                     cur = s(r[j])
                     if old is None:
@@ -2864,6 +2892,11 @@ def write_reg(wb, sheet, rows, p, fidx, snap_reg):
                     o.fill = PatternFill("solid", fgColor=MAU_CO)
             gan_droplist(ws, d1)
             gan_droplist(ws, d2)
+    if sheet == "FILE_INDEX" and "Vai trò" in cols:  # chỗ máy không chắc / lớp bất đồng / luật chung chưa xem
+        cv = cols.index("Vai trò") + 1
+        for i, r in enumerate(rows, 2):
+            if s(r.get("Cờ vai trò")):
+                ws.cell(row=i, column=cv).fill = PatternFill("solid", fgColor=MAU_CO)
     if sheet == "CAU_TAO" and nap_ben(p).get("ds"):
         dcot = droplist_ben(nap_ben(p)["ds"])
         l = L(cols.index("Bên thực hiện") + 1)
@@ -2886,7 +2919,7 @@ MUC_SHEET_AN = {"SCOPE": "Kho dữ liệu dòng BOQ; sửa Trạng thái, Nội 
                 "CAU_TAO": "Mẫu cấu tạo dòng nhiều bên; hiện khi đã có mẫu", "PHAN_VIEC": "Phần việc theo bên; hiện khi đã có mẫu cấu tạo",
                 "_LINKS": "Đích link cho add-in SRC_LINKS", "_CODE": "Danh sách droplist, nghĩa Code ID"}
 CAO_HANG, CAO_TIEU_DE = 15, 30  # hàng cố định, chữ dài cắt trong ô, xem đủ bằng cách click; không để Excel tự giãn theo nội dung
-COT_PHANLOAI_TU_TINH = ("Nguồn phân loại", "Cờ phân loại", "Cờ bên")  # máy ghi lại mỗi lần build; sửa tay vô nghĩa nên pull_user không đọc
+COT_TU_TINH = ("Nguồn phân loại", "Cờ phân loại", "Cờ bên", "Nguồn vai trò", "Cờ vai trò")  # máy ghi lại mỗi lần build/ghép; sửa tay vô nghĩa nên pull_user không đọc
 HANG_CT = 500  # số hàng có sẵn droplist ở CAU_TAO, và số mẫu tối đa trong droplist Mã cấu tạo
 MAU_CO = "FFD966"  # ô Mã cấp 3 có Cờ phân loại: chỗ máy không chắc
 

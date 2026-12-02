@@ -1,0 +1,382 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Kiến trúc skill 10-tender</title>
+<style>body{margin:0;background:#fff;font-family:"Segoe UI",Arial,sans-serif} svg{display:block}
+.h1{font-size:20px;font-weight:700;fill:#0f172a}.t{font-size:12.5px;font-weight:700;fill:#0f172a}.l{font-size:11px;fill:#1e293b}
+.a{font-size:10px;fill:#334155;font-style:italic}.tag{font-size:10px;font-weight:700;fill:#fff}.lane{font-size:12px;font-weight:700;fill:#475569}.ph{font-size:12.5px;font-weight:700;fill:#334155}</style></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1880" height="1330" viewBox="0 0 1880 1330"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#334155"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/><text x="20" y="38" class="h1">Kiến trúc skill 10-tender — quét hồ sơ mời thầu → BOQ_TRACK + DMVT</text><text x="20" y="60" class="l">Theo code: SKILL\10-tender\SKILL.md, tool\td.py, SKILL\_core\*.py, SKILL\_agents\doc-trang.md · chi tiết từng bước: 10-tender_flowchart.md · cập nhật 2026-12-02</text><rect x="10" y="105" width="1860" height="80" fill="#faf5ff" stroke="#e2e8f0"/>
+<text x="20" y="149" class="lane">ĐIỀU PHỐI</text>
+<rect x="10" y="190" width="1860" height="135" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="20" y="261.5" class="lane">NGUỒN</text>
+<rect x="10" y="330" width="1860" height="255" fill="#f0f9ff" stroke="#e2e8f0"/>
+<text x="20" y="453.5" class="lane">MÁY</text>
+<text x="20" y="469.5" class="lane">(td.py + _core)</text>
+<rect x="10" y="590" width="1860" height="270" fill="#fff7ed" stroke="#e2e8f0"/>
+<text x="20" y="721" class="lane">LLM</text>
+<text x="20" y="737" class="lane">(subagent)</text>
+<rect x="10" y="865" width="1860" height="135" fill="#f0fdf4" stroke="#e2e8f0"/>
+<text x="20" y="928.5" class="lane">LƯU TRỮ</text>
+<text x="20" y="944.5" class="lane">10_TENDER\_data</text>
+<rect x="10" y="1005" width="1860" height="190" fill="#fefce8" stroke="#e2e8f0"/>
+<text x="20" y="1096" class="lane">ĐẦU RA</text>
+<text x="20" y="1112" class="lane">· NGƯỜI DÙNG</text>
+<line x1="130" y1="75" x2="130" y2="1195" stroke="#cbd5e1"/>
+<text x="257.5" y="95" class="ph" text-anchor="middle">① Chuẩn bị · kiểm kê</text>
+<text x="542.5" y="95" class="ph" text-anchor="middle">② Bóc sổ BOQ / TCQ / BV / VL</text>
+<line x1="415" y1="80" x2="415" y2="1195" stroke="#e2e8f0" stroke-dasharray="3 4"/>
+<text x="827.5" y="95" class="ph" text-anchor="middle">③ Code ID · phạm vi</text>
+<line x1="700" y1="80" x2="700" y2="1195" stroke="#e2e8f0" stroke-dasharray="3 4"/>
+<text x="1112.5" y="95" class="ph" text-anchor="middle">④ Đọc sâu toàn gói</text>
+<line x1="985" y1="80" x2="985" y2="1195" stroke="#e2e8f0" stroke-dasharray="3 4"/>
+<text x="1397.5" y="95" class="ph" text-anchor="middle">⑤ Danh mục vật tư</text>
+<line x1="1270" y1="80" x2="1270" y2="1195" stroke="#e2e8f0" stroke-dasharray="3 4"/>
+<text x="1682.5" y="95" class="ph" text-anchor="middle">⑥ Build · giao</text>
+<line x1="1555" y1="80" x2="1555" y2="1195" stroke="#e2e8f0" stroke-dasharray="3 4"/>
+<g id="orch"><rect x="145" y="118" width="1365" height="62" rx="8" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.6" />
+<text x="153" y="136" class="t">Phiên điều phối — SKILL.md (không tự đọc BOQ / TCQ / bản vẽ)</text>
+<rect x="1447.8" y="110" width="56.199999999999996" height="16" rx="8" fill="#0f766e"/><text x="1475.9" y="122" class="tag" text-anchor="middle">MÁY+LLM</text>
+<text x="153" y="154" class="l">ACTIVE.md → GOC · README.md của 10_TENDER = trí nhớ dự án (đợt hiệu lực, bẫy, việc chưa quyết) · DỪNG nếu ~$BOQ_TRACK / ~$FILE_INDEX đang mở</text>
+<text x="153" y="168" class="l">Mỗi bước: chạy tool → giao 1 subagent mới (prompt mẫu, 7d dùng "td.py giao") → check --den &lt;bước&gt;; LỖI: subagent sửa ≤ 2 vòng → sau bước 1–4 hỏi user 1 câu gộp</text>
+</g>
+<g id="hsmt"><rect x="145" y="205" width="510" height="76" rx="8" fill="#eef2f7" stroke="#64748b" stroke-width="1.6" />
+<text x="153" y="223" class="t">Hồ sơ mời thầu (00_input, zip)</text>
+<rect x="612.6" y="197" width="36.4" height="16" rx="8" fill="#64748b"/><text x="630.8" y="209" class="tag" text-anchor="middle">FILE</text>
+<text x="153" y="241" class="l">BOQ CĐT .xlsx · TCQ gộp mới nhất / Addendum (đợt sau đè đợt trước)</text>
+<text x="153" y="255" class="l">Bản vẽ PDF · Spec · Material list · mail .msg</text>
+<text x="153" y="269" class="l">DWG: chỉ mẫu tu_lap_vn (chưa có BOQ CĐT)</text>
+</g>
+<g id="codeid"><rect x="715" y="205" width="225" height="76" rx="8" fill="#eef2f7" stroke="#64748b" stroke-width="1.6" />
+<text x="723" y="223" class="t">_MASTER\code_id + _ben.json</text>
+<rect x="897.6" y="197" width="36.4" height="16" rx="8" fill="#64748b"/><text x="915.8" y="209" class="tag" text-anchor="middle">FILE</text>
+<text x="723" y="241" class="l">luật · nho.json (người quản lý)</text>
+<text x="723" y="255" class="l">_ben.json: danh sách bên, Loại →</text>
+<text x="723" y="269" class="l">bên</text>
+</g>
+<g id="profile"><rect x="1000" y="205" width="225" height="76" rx="8" fill="#eef2f7" stroke="#64748b" stroke-width="1.6" />
+<text x="1008" y="223" class="t">form\PROFILE.json</text>
+<rect x="1182.6" y="197" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1200.8" y="209" class="tag" text-anchor="middle">FILE</text>
+<text x="1008" y="241" class="l">hợp đồng kiểm theo Mã cấp 3</text>
+<text x="1008" y="255" class="l">trường BB / DK + loại tờ thường</text>
+<text x="1008" y="269" class="l">thể hiện</text>
+</g>
+<g id="dmvtform"><rect x="1285" y="205" width="225" height="62" rx="8" fill="#eef2f7" stroke="#64748b" stroke-width="1.6" />
+<text x="1293" y="223" class="t">form\DMVT_form.xlsx</text>
+<rect x="1467.6" y="197" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1485.8" y="209" class="tag" text-anchor="middle">FILE</text>
+<text x="1293" y="241" class="l">_dmvt.json: tiêu đề, mục, mẫu mã</text>
+<text x="1293" y="255" class="l">(không có thì mặc định + XEM)</text>
+</g>
+<g id="mA"><rect x="145" y="350" width="225" height="104" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+<text x="153" y="368" class="t">init · kiemke</text>
+<rect x="334.2" y="342" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="349.1" y="354" class="tag" text-anchor="middle">MÁY</text>
+<text x="153" y="386" class="l">_cauhinh.json, mẫu dự án (cdt_item</text>
+<text x="153" y="400" class="l">/ cdt_vn / tu_lap_vn)</text>
+<text x="153" y="414" class="l">FILE_INDEX: file mới / đổi / mất</text>
+<text x="153" y="428" class="l">Nguồn vai trò · Cờ vai trò (tô ô)</text>
+<text x="153" y="442" class="l">L6 cổng: PDF thiếu vai trò không đọc</text>
+</g>
+<g id="mB"><rect x="430" y="350" width="225" height="90" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+<text x="438" y="368" class="t">boq · tcq · dwg · mat</text>
+<rect x="619.2" y="342" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="634.1" y="354" class="tag" text-anchor="middle">MÁY</text>
+<text x="438" y="386" class="l">tách dòng BOQ → SCOPE (Khóa)</text>
+<text x="438" y="400" class="l">nháp TCQ_LOG theo đợt</text>
+<text x="438" y="414" class="l">sổ DWG / KHU: Rev, ngày issue</text>
+<text x="438" y="428" class="l">MAT: định nghĩa mã VL mới nhất</text>
+</g>
+<g id="lapboq"><rect x="500" y="505" width="155" height="76" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="508" y="523" class="t">lap_boq.py (tu_lap_vn)</text>
+<rect x="619.2" y="497" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="634.1" y="509" class="tag" text-anchor="middle">MÁY</text>
+<text x="508" y="541" class="l">dwg_tag + spec_boc →</text>
+<text x="508" y="555" class="l">BOQ tự lập;</text>
+<text x="508" y="569" class="l">kiem_boq.py</text>
+</g>
+<g id="mC"><rect x="715" y="350" width="225" height="118" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+<text x="723" y="368" class="t">phanloai · doichieu · ben</text>
+<rect x="904.2" y="342" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="919.1" y="354" class="tag" text-anchor="middle">MÁY</text>
+<text x="723" y="386" class="l">code_id.py: User &gt; Luật &gt; Nhớ mô</text>
+<text x="723" y="400" class="l">tả &gt; Nhớ đầu mục &gt; LLM</text>
+<text x="723" y="414" class="l">Cờ phân loại khi máy không chắc</text>
+<text x="723" y="428" class="l">nháp Trạng thái / phạm vi từ</text>
+<text x="723" y="442" class="l">TCQ_LOG</text>
+<text x="723" y="456" class="l">ben: Mã VL → Loại → bên (Nháp)</text>
+</g>
+<g id="mD"><rect x="1000" y="350" width="225" height="160" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+<text x="1008" y="368" class="t">docsau · giao · ghep · neo · tincay</text>
+<rect x="1189.2" y="342" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="1204.1" y="354" class="tag" text-anchor="middle">MÁY</text>
+<text x="1008" y="386" class="l">gom cụm: mô tả + Mã VL + bộ tờ</text>
+<text x="1008" y="400" class="l">chia nhóm THEO TRANG (mỗi trang 1</text>
+<text x="1008" y="414" class="l">nhóm)</text>
+<text x="1008" y="428" class="l">giao: in prompt · xemcum /</text>
+<text x="1008" y="442" class="l">xemtrang</text>
+<text x="1008" y="456" class="l">ghep: TRANG_QS → QUAN_SAT, BOQ_MAP</text>
+<text x="1008" y="470" class="l">neo: số tờ / mã có trên trang?</text>
+<text x="1008" y="484" class="l">(XEM)</text>
+<text x="1008" y="498" class="l">tincay: Claude↔Gemini, KL BOQ↔BV</text>
+</g>
+<g id="mE"><rect x="1285" y="350" width="225" height="104" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+<text x="1293" y="368" class="t">dmvt --chi-boc (sau 5 mat)</text>
+<rect x="1474.2" y="342" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="1489.1" y="354" class="tag" text-anchor="middle">MÁY</text>
+<text x="1293" y="386" class="l">bóc A:I theo ITEM / DRAWING REF /</text>
+<text x="1293" y="400" class="l">SPEC</text>
+<text x="1293" y="414" class="l">ảnh gốc theo xref; bản mới nhất</text>
+<text x="1293" y="428" class="l">theo mã</text>
+<text x="1293" y="442" class="l">FF&amp;E gộp Design + Colour</text>
+</g>
+<g id="mF"><rect x="1570" y="350" width="225" height="132" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+<text x="1578" y="368" class="t">build · check · goi · guilink</text>
+<rect x="1759.2" y="342" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="1774.1" y="354" class="tag" text-anchor="middle">MÁY</text>
+<text x="1578" y="386" class="l">dựng DMVT trước → BOQ_TRACK</text>
+<text x="1578" y="400" class="l">merge JSON + kéo sửa tay</text>
+<text x="1578" y="414" class="l">(snapshot)</text>
+<text x="1578" y="428" class="l">tự chạy lại phanloai, ben, area,</text>
+<text x="1578" y="442" class="l">xuathien</text>
+<text x="1578" y="456" class="l">ghi tên tạm rồi thay; Excel COM</text>
+<text x="1578" y="470" class="l">check: cấu trúc → LỖI / XEM</text>
+</g>
+<g id="lA"><rect x="145" y="612" width="225" height="76" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6" />
+<text x="153" y="630" class="t">1 kiemke</text>
+<rect x="334.2" y="604" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="349.1" y="616" class="tag" text-anchor="middle">LLM</text>
+<text x="153" y="648" class="l">gán vai trò file còn trống</text>
+<text x="153" y="662" class="l">README: đợt hiệu lực, bẫy</text>
+<text x="153" y="676" class="l">1 subagent</text>
+</g>
+<g id="mTrang"><rect x="145" y="730" width="225" height="62" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.6" />
+<text x="153" y="748" class="t">trang (sau bước 1)</text>
+<rect x="334.2" y="722" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="349.1" y="734" class="tag" text-anchor="middle">MÁY</text>
+<text x="153" y="766" class="l">scan_core: chữ + khung tên PDF có</text>
+<text x="153" y="780" class="l">vai trò; trang trùng, BM25, mã chuẩn</text>
+</g>
+<g id="lB"><rect x="430" y="612" width="225" height="104" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6" />
+<text x="438" y="630" class="t">2 boq · 3 tcq · 4 dwg · 5 mat</text>
+<rect x="619.2" y="604" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="634.1" y="616" class="tag" text-anchor="middle">LLM</text>
+<text x="438" y="648" class="l">3 tcq: ≤ 3 subagent song song theo</text>
+<text x="438" y="662" class="l">đợt</text>
+<text x="438" y="676" class="l">kết luận Đổi / Omit / VE theo TCQ</text>
+<text x="438" y="690" class="l">4 dwg song song với 2, 3</text>
+<text x="438" y="704" class="l">5 mat: kết luận cuối của mã VL</text>
+</g>
+<g id="lC"><rect x="715" y="612" width="225" height="104" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6" />
+<text x="723" y="630" class="t">2b phanloai · 6 banve · 7 doichieu</text>
+<rect x="904.2" y="604" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="919.1" y="616" class="tag" text-anchor="middle">LLM</text>
+<text x="723" y="648" class="l">2b: chỉ dòng "Chờ LLM"</text>
+<text x="723" y="662" class="l">6: mỗi nhóm phòng / khu 1 subagent</text>
+<text x="723" y="676" class="l">7: mỗi 1–2 sheet BOQ 1 subagent</text>
+<text x="723" y="690" class="l">→ Trạng thái Base / VE / Omit,</text>
+<text x="723" y="704" class="l">phạm vi</text>
+</g>
+<g id="lD"><rect x="1000" y="612" width="225" height="118" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6" />
+<text x="1008" y="630" class="t">7c spec · 7d đọc sâu · 7e tincay</text>
+<rect x="1189.2" y="604" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="1204.1" y="616" class="tag" text-anchor="middle">LLM</text>
+<text x="1008" y="648" class="l">7c: SPEC, Thông số riêng (1 agent)</text>
+<text x="1008" y="662" class="l">7d① doc-trang: mở ảnh mỗi trang 1</text>
+<text x="1008" y="676" class="l">lần, ghi bằng luu</text>
+<text x="1008" y="690" class="l">7d③ Đối chiếu ≤ 25 cụm/agent: MÂU</text>
+<text x="1008" y="704" class="l">THUẪN, bù trường thiếu</text>
+<text x="1008" y="718" class="l">7e: Giả định giá, RFI, ASK_USER</text>
+</g>
+<g id="gemini"><rect x="1040" y="790" width="185" height="48" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6" />
+<text x="1048" y="808" class="t">Gemini (agy) — người đọc 2</text>
+<rect x="1189.2" y="782" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="1204.1" y="794" class="tag" text-anchor="middle">LLM</text>
+<text x="1048" y="826" class="l">gemini --trang / --quansat</text>
+</g>
+<g id="lE"><rect x="1285" y="612" width="225" height="62" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6" />
+<text x="1293" y="630" class="t">8 dmvt</text>
+<rect x="1474.2" y="604" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="1489.1" y="616" class="tag" text-anchor="middle">LLM</text>
+<text x="1293" y="648" class="l">dịch, chọn ảnh ca khó</text>
+<text x="1293" y="662" class="l">"Nhiều ảnh, máy chọn" → Ảnh chọn</text>
+</g>
+<g id="lF"><rect x="1570" y="612" width="225" height="90" rx="8" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6" />
+<text x="1578" y="630" class="t">Kiểm trước khi giao</text>
+<rect x="1759.2" y="604" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="1774.1" y="616" class="tag" text-anchor="middle">LLM</text>
+<text x="1578" y="648" class="l">đọc lại BOQ_TONGHOP</text>
+<text x="1578" y="662" class="l">xem ảnh dòng có cờ của DMVT</text>
+<text x="1578" y="676" class="l">báo user: file, LỖI còn lại, câu</text>
+<text x="1578" y="690" class="l">hỏi</text>
+</g>
+<g id="sA"><rect x="145" y="880" width="225" height="62" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6" />
+<text x="153" y="898" class="t">_cauhinh.json · cache chữ trang</text>
+<rect x="327.6" y="872" width="36.4" height="16" rx="8" fill="#64748b"/><text x="345.8" y="884" class="tag" text-anchor="middle">FILE</text>
+<text x="153" y="916" class="l">FILE_INDEX snapshot · vai trò file</text>
+<text x="153" y="930" class="l">+ Nguồn vai trò, Cờ vai trò</text>
+</g>
+<g id="sB"><rect x="430" y="880" width="225" height="62" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6" />
+<text x="438" y="898" class="t">SCOPE·TCQ_LOG·DWG·KHU·MAT</text>
+<rect x="612.6" y="872" width="36.4" height="16" rx="8" fill="#64748b"/><text x="630.8" y="884" class="tag" text-anchor="middle">FILE</text>
+<text x="438" y="916" class="l">*.json, *.tcq-&lt;n&gt;.json,</text>
+<text x="438" y="930" class="l">*.user.json</text>
+</g>
+<g id="sC"><rect x="715" y="880" width="225" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6" />
+<text x="723" y="898" class="t">SCOPE.banve/.doichieu/.ben</text>
+<rect x="897.6" y="872" width="36.4" height="16" rx="8" fill="#64748b"/><text x="915.8" y="884" class="tag" text-anchor="middle">FILE</text>
+<text x="723" y="916" class="l">nho_local.json (sửa tay Code ID)</text>
+</g>
+<g id="sD"><rect x="1000" y="880" width="225" height="76" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6" />
+<text x="1008" y="898" class="t">_docsau · TRANG_QS · PAGES</text>
+<rect x="1182.6" y="872" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1200.8" y="884" class="tag" text-anchor="middle">FILE</text>
+<text x="1008" y="916" class="l">QUAN_SAT, BOQ_MAP, SPEC, RFI_LOG</text>
+<text x="1008" y="930" class="l">_ghep · _neo · _tincay ·</text>
+<text x="1008" y="944" class="l">_gemini_cache</text>
+</g>
+<g id="sE"><rect x="1285" y="880" width="225" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6" />
+<text x="1293" y="898" class="t">_dmvt_llm.json</text>
+<rect x="1467.6" y="872" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1485.8" y="884" class="tag" text-anchor="middle">FILE</text>
+<text x="1293" y="916" class="l">_dmvt_snapshot.json: giữ sửa tay</text>
+</g>
+<g id="sF"><rect x="1570" y="880" width="225" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6" />
+<text x="1578" y="898" class="t">_snapshot · _backup cùng ngày</text>
+<rect x="1752.6" y="872" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1770.8" y="884" class="tag" text-anchor="middle">FILE</text>
+<text x="1578" y="916" class="l">dongbo xuat / nhap giữa 2 máy</text>
+</g>
+<g id="tender"><rect x="145" y="1045" width="510" height="76" rx="8" fill="#fce7f3" stroke="#be185d" stroke-width="1.6" />
+<text x="153" y="1063" class="t">Phòng tender mở xlsx</text>
+<rect x="606" y="1037" width="43" height="16" rx="8" fill="#be185d"/><text x="627.5" y="1049" class="tag" text-anchor="middle">NGƯỜI</text>
+<text x="153" y="1081" class="l">DASHBOARD → CẦN XEM, Tin cậy THẤP, Hỏi user</text>
+<text x="153" y="1095" class="l">Link vật liệu / bản vẽ mở thẳng trang PDF gốc (add-in SRC_LINKS)</text>
+<text x="153" y="1109" class="l">sửa droplist → build lại (vòng về ô "Tender sửa tay")</text>
+</g>
+<g id="fi"><rect x="715" y="1045" width="225" height="48" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="1.6" />
+<text x="723" y="1063" class="t">01_index\FILE_INDEX.xlsx</text>
+<rect x="897.6" y="1037" width="36.4" height="16" rx="8" fill="#64748b"/><text x="915.8" y="1049" class="tag" text-anchor="middle">FILE</text>
+<text x="723" y="1081" class="l">danh mục file + vai trò</text>
+</g>
+<g id="dmvt"><rect x="1000" y="1045" width="225" height="76" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="1.6" />
+<text x="1008" y="1063" class="t">03_boq\…_DMVT_&lt;yymmdd&gt;</text>
+<rect x="1182.6" y="1037" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1200.8" y="1049" class="tag" text-anchor="middle">FILE</text>
+<text x="1008" y="1081" class="l">A:I + ảnh, Cờ, Link spec / bản vẽ</text>
+<text x="1008" y="1095" class="l">tender xóa cột từ AG trước khi gửi</text>
+<text x="1008" y="1109" class="l">CĐT</text>
+</g>
+<g id="track"><rect x="1285" y="1045" width="225" height="90" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="1.6" />
+<text x="1293" y="1063" class="t">03_boq\…_BOQ_TRACK_&lt;yymmdd&gt;</text>
+<rect x="1467.6" y="1037" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1485.8" y="1049" class="tag" text-anchor="middle">FILE</text>
+<text x="1293" y="1081" class="l">BOQ CĐT + cột nhà thầu / nội bộ</text>
+<text x="1293" y="1095" class="l">BOQ_TONGHOP · DASHBOARD ·</text>
+<text x="1293" y="1109" class="l">TCQ_LOG/MAT/DWG/KHU</text>
+<text x="1293" y="1123" class="l">ISSUES · RFI_LOG · ASK_USER</text>
+</g>
+<g id="out"><rect x="1570" y="1045" width="225" height="76" rx="8" fill="#fef9c3" stroke="#a16207" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1578" y="1063" class="t">04_out (chỉ khi cần)</text>
+<rect x="1752.6" y="1037" width="36.4" height="16" rx="8" fill="#64748b"/><text x="1770.8" y="1049" class="tag" text-anchor="middle">FILE</text>
+<text x="1578" y="1081" class="l">_CDT (build --cdt) · GOI_&lt;bên&gt;</text>
+<text x="1578" y="1095" class="l">GUI_TENDER (Downloads)</text>
+<text x="1578" y="1109" class="l">không tự gửi</text>
+</g>
+<path d="M190 281 L190 348" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="196" y="309.5" width="86.39999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="200" y="319.5" class="a">PDF, xlsx, msg</text>
+<path d="M475 281 L475 348" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="481" y="309.5" width="114.39999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="485" y="319.5" class="a">BOQ CĐT, TCQ, sổ BV</text>
+<path d="M760 281 L760 348" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="766" y="309.5" width="103.19999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="770" y="319.5" class="a">luật, bộ nhớ, bên</text>
+<path d="M1045 281 L1045 348" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1051" y="309.5" width="92" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1055" y="319.5" class="a">profile → BB/DK</text>
+<path d="M1330 267 L1330 348" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1336" y="302.5" width="75.19999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1340" y="312.5" class="a">form, mẫu mã</text>
+<path d="M370 372 L428 372" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="374" y="378" width="58.4" height="28" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="378" y="388" class="a">file,</text>
+<text x="378" y="400" class="a">đợt</text>
+<path d="M655 372 L713 372" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="659" y="378" width="52.8" height="40" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="663" y="388" class="a">SCOPE,</text>
+<text x="663" y="400" class="a">TCQ_LOG,</text>
+<text x="663" y="412" class="a">MAT</text>
+<path d="M940 372 L998 372" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M1225 470 L1568 470" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1315" y="474" width="176" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1319" y="484" class="a">cụm + kết luận đọc sâu → build</text>
+<path d="M1510 372 L1568 372" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1514" y="378" width="30.4" height="28" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1518" y="388" class="a">dòng</text>
+<text x="1518" y="400" class="a">DMVT</text>
+<path d="M577.5 440 L577.5 503" fill="none" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+<path d="M190 454 L190 610" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="196" y="527" width="86.39999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="200" y="537" class="a">danh sách file</text>
+<path d="M475 440 L475 610" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M760 468 L760 610" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="766" y="528" width="80.8" height="28" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="770" y="538" class="a">dòng Chờ LLM,</text>
+<text x="770" y="550" class="a">nháp</text>
+<path d="M1045 510 L1045 610" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1051" y="549" width="75.19999999999999" height="28" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1055" y="559" class="a">prompt nhóm</text>
+<text x="1055" y="571" class="a">(td.py giao)</text>
+<path d="M1330 454 L1330 610" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1336" y="527" width="58.4" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1340" y="537" class="a">_dmvt_boc</text>
+<path d="M1615 482 L1615 610" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1621" y="541" width="80.8" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1625" y="551" class="a">xlsx đã build</text>
+<path d="M370 745 L400 745 L400 426 L428 426" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="404" y="560" width="52" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="406" y="570" class="a">chữ trang</text>
+<path d="M190 688 L190 728" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="196" y="700" width="75.19999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="200" y="710" class="a">vai trò file</text>
+<path d="M190 792 L190 878" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="196" y="826" width="120" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="200" y="836" class="a">vai trò, cache chữ trang</text>
+<path d="M475 716 L475 878" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="481" y="792" width="92" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="485" y="802" class="a">*.&lt;bước&gt;-n.json</text>
+<path d="M760 716 L760 878" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="766" y="792" width="86.39999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="770" y="802" class="a">SCOPE.*-n.json</text>
+<path d="M1330 674 L1330 878" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1336" y="771" width="86.39999999999999" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1340" y="781" class="a">_dmvt_llm.json</text>
+<path d="M1090 730 L1090 788" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1096" y="748" width="69.6" height="28" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1100" y="758" class="a">ảnh trang +</text>
+<text x="1100" y="770" class="a">số Claude</text>
+<path d="M1020 730 L1020 878" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1024" y="760" width="52.8" height="28" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1028" y="770" class="a">TRANG_QS</text>
+<text x="1028" y="782" class="a">PAGES</text>
+<path d="M1190 838 L1190 878" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1196" y="853" width="64" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1200" y="863" class="a">_gemini_so</text>
+<path d="M1795 420 L1852 420 L1852 1022 L827.5 1022 L827.5 1043" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M1112.5 1022 L1112.5 1043" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M1397.5 1022 L1397.5 1043" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<path d="M1682.5 1022 L1682.5 1043" fill="none" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+<text x="1864" y="700" class="a" transform="rotate(90 1864 700)" text-anchor="middle">build ghi xlsx (openpyxl + Excel COM)</text>
+<rect x="833.5" y="1008" width="52.8" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="837.5" y="1018" class="a">ghi file</text>
+<text x="20" y="1227" class="t">Chú thích</text>
+<rect x="110" y="1215" width="22" height="14" rx="3" fill="#f3e8ff" stroke="#7e22ce"/><text x="138" y="1226" class="l">Điều phối</text>
+<rect x="260" y="1215" width="22" height="14" rx="3" fill="#eef2f7" stroke="#64748b"/><text x="288" y="1226" class="l">Nguồn</text>
+<rect x="410" y="1215" width="22" height="14" rx="3" fill="#e0f2fe" stroke="#0369a1"/><text x="438" y="1226" class="l">Máy (code)</text>
+<rect x="560" y="1215" width="22" height="14" rx="3" fill="#ffedd5" stroke="#c2410c"/><text x="588" y="1226" class="l">LLM</text>
+<rect x="710" y="1215" width="22" height="14" rx="3" fill="#dcfce7" stroke="#15803d"/><text x="738" y="1226" class="l">Lưu trữ _data</text>
+<rect x="860" y="1215" width="22" height="14" rx="3" fill="#fef9c3" stroke="#a16207"/><text x="888" y="1226" class="l">File đầu ra</text>
+<rect x="1010" y="1215" width="22" height="14" rx="3" fill="#fce7f3" stroke="#be185d"/><text x="1038" y="1226" class="l">Người dùng</text>
+<rect x="110" y="1245" width="29.799999999999997" height="16" rx="8" fill="#0369a1"/><text x="124.9" y="1257" class="tag" text-anchor="middle">MÁY</text>
+<rect x="260" y="1245" width="29.799999999999997" height="16" rx="8" fill="#c2410c"/><text x="274.9" y="1257" class="tag" text-anchor="middle">LLM</text>
+<rect x="410" y="1245" width="56.199999999999996" height="16" rx="8" fill="#0f766e"/><text x="438.1" y="1257" class="tag" text-anchor="middle">MÁY+LLM</text>
+<rect x="560" y="1245" width="36.4" height="16" rx="8" fill="#64748b"/><text x="578.2" y="1257" class="tag" text-anchor="middle">FILE</text>
+<rect x="710" y="1245" width="43" height="16" rx="8" fill="#be185d"/><text x="731.5" y="1257" class="tag" text-anchor="middle">NGƯỜI</text>
+<text x="860" y="1257" class="l">MÁY = code tất định · LLM = suy luận · MÁY+LLM = cả hai</text>
+<line x1="110" y1="1283" x2="150" y2="1283" stroke="#334155" stroke-width="1.6" marker-end="url(#ah)"/><text x="158" y="1287" class="l">luồng dữ liệu (chữ trên mũi tên = dữ liệu đi qua)</text>
+<line x1="520" y1="1283" x2="560" y2="1283" stroke="#334155" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ah)"/><text x="568" y="1287" class="l">nhánh tùy chọn / chỉ khi cần</text>
+<text x="900" y="1287" class="l">Bước sau đọc _data của bước trước qua tool; subagent không đọc file bước khác ngoài hướng dẫn + README.</text>
+<g id="user"><rect x="1570" y="205" width="225" height="76" rx="8" fill="#fce7f3" stroke="#be185d" stroke-width="1.6" />
+<text x="1578" y="223" class="t">Tender sửa tay trong xlsx</text>
+<rect x="1746" y="197" width="43" height="16" rx="8" fill="#be185d"/><text x="1767.5" y="209" class="tag" text-anchor="middle">NGƯỜI</text>
+<text x="1578" y="241" class="l">Mã cấp 3, Bên thực hiện, CAU_TAO</text>
+<text x="1578" y="255" class="l">sheet AREA, ô A:I + ảnh DMVT</text>
+<text x="1578" y="269" class="l">--duyet-luat, trả lời ASK_USER</text>
+</g>
+<path d="M1615 281 L1615 348" fill="none" stroke="#334155" stroke-width="1.6"  marker-end="url(#ah)"/>
+<rect x="1621" y="303.5" width="86.39999999999999" height="28" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="1625" y="313.5" class="a">ô sửa tay</text>
+<text x="1625" y="325.5" class="a">(build kéo về)</text>
+<rect x="944" y="378" width="52.8" height="40" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="948" y="388" class="a">Trạng</text>
+<text x="948" y="400" class="a">thái,</text>
+<text x="948" y="412" class="a">Mã cấp 3</text>
+<rect x="481" y="468" width="58.4" height="16" fill="#ffffff" opacity="0.9" rx="3"/>
+<text x="485" y="478" class="a">nháp JSON</text></svg></body></html>

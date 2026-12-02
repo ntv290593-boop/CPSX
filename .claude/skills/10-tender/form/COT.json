@@ -15,7 +15,9 @@
         "Ngày issue":    {"kieu": "NGAY", "buoc": ["kiemke-tool"]},
         "Vai trò":       {"kieu": "DS", "buoc": ["kiemke-tool", "kiemke", "tcq"], "bat_buoc": "kiemke",
                           "ds": ["Chính", "Bổ sung/Thay thế", "Làm rõ", "Scope", "Tham khảo", "Ngoài scope", "Mail", "Bản cũ/Trùng", "Chưa có (link)"]},
-        "Thay thế cho":  {"kieu": "CHU", "buoc": ["kiemke"]},
+        "Nguồn vai trò": {"kieu": "DS", "buoc": ["kiemke-tool"], "ds": ["User", "LLM", "Cấu hình", "Luật riêng", "Cấu trúc", "Luật chung", "Trang 1"]},
+        "Cờ vai trò":    {"kieu": "CHU", "buoc": ["kiemke-tool"]},
+        "Thay thế cho":  {"kieu": "CHU", "buoc": ["kiemke-tool", "kiemke"]},
         "Ghi chú":       {"kieu": "CHU", "buoc": ["kiemke-tool", "kiemke", "tcq"]}
       }
     },

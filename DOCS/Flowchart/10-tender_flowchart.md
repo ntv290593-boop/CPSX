@@ -1,7 +1,7 @@
 # Flowchart skill 10-tender
 
-> Cập nhật lần cuối: 2026-12-01 (rà soát: nhóm profile `PHU_KIEN`; 2a BOQ mới xóa dòng đại diện → chuyển cụm; check Độ tin cậy lệch trong cụm; `kiem_boq` ghi `VIEC_MO.kiemboq-tool.json`; danh sách sheet ẩn theo code); trước đó 2026-11-16/17 (phần 10: 7d đọc theo trang, `doc-trang`, `luu`, `xemcum --gon`, TRÙNG SỐ — xem CHANGELOG); trước đó 2026-11-11 (3b `dongbo` chuyển _data giữa 2 máy); trước đó 2026-11-09 chiều (rà soát tool: build không dựng bản CĐT trừ khi `--cdt`, ghi file tạm rồi thay; nhận hàng BOQ_TRACK theo khóa trong công thức, chèn/xóa cột cũng dừng; check báo JSON hỏng thay vì văng lỗi, sheet BOQ bị bỏ, ngày không có thật; TCQ trùng STT không mất câu; DMVT bảng xlsx hết cắt 3000 hàng; spec_boc giữ mã phụ của khối); trước đó 2026-11-09 sáng (3a `guilink`)
-> Trạng thái: 8 bước + `bo_thu_muc` (GĐ0 plan Code ID/DMVT) + `tim --ma`, vai trò Scope (GĐ1) + `phanloai` Code ID (GĐ2, `nho.json` chờ user duyệt) + droplist, `Code ID`, `Bên thực hiện`, highlight ở sheet BOQ (GĐ3) + `CAU_TAO`, `PHAN_VIEC`, `ben`, `goi`, droplist bên theo `_ben.json` (GĐ3b, danh sách bên đang tạm) + `VL_XUATHIEN`, bảng `AREA`, `Link vật liệu` (GĐ4) + `dmvt`, `Link vật tư` (GĐ5, mục nhóm Finishes, Sanitary đang tạm) + `chu`, `anh`, `mail`, `xem` qua `_core/doc_file.py` (GĐ6) đã làm + đọc sâu toàn gói chuyển từ 01-scan (`docsau`, `gemini`, `neo`, `tincay`, `so`, `do`; phần 10) đã làm, kiểm thử bằng dữ liệu mẫu và thử lệnh trên bản sao CTX, các bước LLM 7c–7e chưa chạy trên dự án thật + dự án chưa có BOQ CĐT (mẫu `tu_lap_vn`, `lap_boq.py`; phần 9) đã build thật CTX, dòng cửa lấy vật liệu từ tag tờ cửa, `cua_ma_khung` (02/11, chưa commit) + add-in `SRC_LINKS` mở được khi chuyển file, mở từ SharePoint, máy khác cài bằng xlam rời. Main Lobby SOFITEL (BOQ thứ 2) chưa làm, chờ user quyết.
+> Cập nhật lần cuối: 2026-12-02 (P1 plan kiemke lọc nhiều lớp: cổng L6, Nguồn/Cờ vai trò — xem CHANGELOG); trước đó 2026-12-01 (rà soát: nhóm profile `PHU_KIEN`; 2a BOQ mới xóa dòng đại diện → chuyển cụm; check Độ tin cậy lệch trong cụm; `kiem_boq` ghi `VIEC_MO.kiemboq-tool.json`; danh sách sheet ẩn theo code); trước đó 2026-11-16/17 (phần 10: 7d đọc theo trang, `doc-trang`, `luu`, `xemcum --gon`, TRÙNG SỐ — xem CHANGELOG); trước đó 2026-11-11 (3b `dongbo` chuyển _data giữa 2 máy); trước đó 2026-11-09 chiều (rà soát tool: build không dựng bản CĐT trừ khi `--cdt`, ghi file tạm rồi thay; nhận hàng BOQ_TRACK theo khóa trong công thức, chèn/xóa cột cũng dừng; check báo JSON hỏng thay vì văng lỗi, sheet BOQ bị bỏ, ngày không có thật; TCQ trùng STT không mất câu; DMVT bảng xlsx hết cắt 3000 hàng; spec_boc giữ mã phụ của khối); trước đó 2026-11-09 sáng (3a `guilink`)
+> Trạng thái: 8 bước + `bo_thu_muc` (GĐ0 plan Code ID/DMVT) + `tim --ma`, vai trò Scope (GĐ1) + `phanloai` Code ID (GĐ2, `nho.json` chờ user duyệt) + droplist, `Code ID`, `Bên thực hiện`, highlight ở sheet BOQ (GĐ3) + `CAU_TAO`, `PHAN_VIEC`, `ben`, `goi`, droplist bên theo `_ben.json` (GĐ3b, danh sách bên đang tạm) + `VL_XUATHIEN`, bảng `AREA`, `Link vật liệu` (GĐ4) + `dmvt`, `Link vật tư` (GĐ5, mục nhóm Finishes, Sanitary đang tạm) + `chu`, `anh`, `mail`, `xem` qua `_core/doc_file.py` (GĐ6) đã làm + đọc sâu toàn gói chuyển từ 01-scan (`docsau`, `gemini`, `neo`, `tincay`, `so`, `do`; phần 10) đã làm, kiểm thử bằng dữ liệu mẫu và thử lệnh trên bản sao CTX, các bước LLM 7c–7e chưa chạy trên dự án thật + dự án chưa có BOQ CĐT (mẫu `tu_lap_vn`, `lap_boq.py`; phần 9) đã build thật CTX, dòng cửa lấy vật liệu từ tag tờ cửa, `cua_ma_khung` (02/11, chưa commit) + add-in `SRC_LINKS` mở được khi chuyển file, mở từ SharePoint, máy khác cài bằng xlam rời. Main Lobby SOFITEL (BOQ thứ 2) chưa làm, chờ user quyết. + plan kiemke lọc nhiều lớp: P1 cổng L6 (PDF thiếu vai trò không đọc, cột `Nguồn vai trò` / `Cờ vai trò`) đã làm 02/12; P2–P4 (L1–L4) chưa làm.
 > Sơ đồ kiến trúc (hình): [10-tender_kien-truc.html](10-tender_kien-truc.html).
 > Quy tắc cập nhật: xem [README.md](README.md). Lịch sử thay đổi: [CHANGELOG.md](CHANGELOG.md).
 
@@ -33,7 +33,8 @@ Sơ đồ gồm 11 phần (0–10): luồng tổng, kiểm kê, chạy lại khi
             Còn LỖI sau 2 vòng → ghi vào báo cáo, làm tiếp (LỖI "thiếu cột" của bước SAU là bình thường).
             Đợt đầu chưa có TCQ: gần như mọi dòng là Base → báo user số nhóm 7d trước khi giao đọc sâu.
 
-  1 kiemke ──► (xong bước) trang: đọc chữ PDF, chỉ file mới/đổi
+  1 kiemke ──► (xong bước) trang: đọc chữ PDF ĐÃ CÓ vai trò đọc được, chỉ file mới/đổi
+               (cổng L6: PDF chưa có vai trò không đọc → trang chạy SAU bước 1, không trước)
      │
      ├─────────────────────────────┐
      ▼                             ▼
@@ -126,6 +127,23 @@ Sơ đồ gồm 11 phần (0–10): luồng tổng, kiểm kê, chạy lại khi
 
 Subagent bước 1 gán `Vai trò` cho file còn trống, đọc mail từng đợt, ghi `README.md` của `10_TENDER`.
 
+**Ghép vai trò (cổng L6, plan `DOCS\PLAN_KIEMKE-LOC-NHIEU-LOP_2026-12-01.md`):**
+
+```
+ FILE_INDEX.kiemke-tool.json (Vai trò + Nguồn vai trò = lớp máy thắng + Cờ vai trò)
+        │  ghép với FILE_INDEX.kiemke*.json (LLM) rồi FILE_INDEX.user.json
+        ▼
+ Ai ghi Vai trò cuối?
+   ├─ user ──► Nguồn = User, Cờ rỗng (user không bị highlight)
+   ├─ LLM  ──► Nguồn = LLM; khác nháp máy → Cờ = "XEM: <nguồn máy> nói <vai trò máy>"; trùng → giữ cờ máy
+   ├─ (xóa) ─► bỏ Nguồn
+   └─ máy ──► giữ Nguồn / Cờ của tool
+        ▼
+ build: FILE_INDEX.xlsx tô vàng ô Vai trò khi Cờ vai trò khác rỗng; pull_user không kéo 2 cột máy tính (COT_TU_TINH)
+ trang / tim / ungvien / docsau / dwg_trang: chỉ PDF có Vai trò ∈ Chính, Bổ sung/Thay thế, Làm rõ, Scope
+   PDF chưa có vai trò → trang in XEM danh sách; docsau ghi vào dòng "ĐÃ LOẠI khỏi đọc"; check báo LỖI thiếu Vai trò
+```
+
 **Tìm trang theo mã (`td.py tim --ma`, dùng ở bước 5, 6):**
 
 ```
@@ -138,7 +156,7 @@ Subagent bước 1 gán `Vai trò` cho file còn trống, đọc mail từng đ�
              AREA: không phân biệt hoa/thường
                 │
                 ▼
-           Trang PDF trong cache `trang` (vai trò Chính, Bổ sung/Thay thế, Làm rõ, Scope, trống)
+           Trang PDF trong cache `trang` (vai trò Chính, Bổ sung/Thay thế, Làm rõ, Scope; chưa có vai trò thì không đọc)
            In: FID, trang, tên tờ, chữ khớp thực tế (để loại trùng ngẫu nhiên)
 
  tim <regex> vẫn giữ nguyên; truyền mã trơn thì nhắc XEM dùng --ma.
